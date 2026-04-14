@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Sparkles, X, Copy, ChevronDown,
   Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw
@@ -58,9 +58,16 @@ export function PromptGenerator() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(c => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const { history, addHistoryItem } = usePromptHistory();
   const { toast } = useToast();
@@ -95,6 +102,7 @@ export function PromptGenerator() {
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
 
   const generatePrompt = async () => {
+    if (isGenerating || cooldown > 0) return;
     if (!prompt.trim() && uploadedImages.length === 0) {
       toast({ title: "Input required", description: "Please enter a prompt idea or upload an image.", variant: "destructive" });
       return;
@@ -102,6 +110,7 @@ export function PromptGenerator() {
 
     setIsGenerating(true);
     setGeneratedPrompt(null);
+    setCooldown(10);
 
     try {
       const userInput = prompt.trim() || "Create a stunning composition from the reference images";
@@ -301,19 +310,22 @@ export function PromptGenerator() {
                   </button>
                   <button
                     onClick={generatePrompt}
-                    disabled={isGenerating}
+                    disabled={isGenerating || cooldown > 0}
                     className={cn(
-                      "p-2 rounded-lg bg-primary text-primary-foreground transition-all duration-200 shadow-md",
-                      !isGenerating && "hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105",
-                      isGenerating && "opacity-60 cursor-not-allowed"
+                      "relative p-2 rounded-lg bg-primary text-primary-foreground transition-all duration-200 shadow-md min-w-[36px] flex items-center justify-center",
+                      !isGenerating && cooldown === 0 && "hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105",
+                      (isGenerating || cooldown > 0) && "opacity-60 cursor-not-allowed"
                     )}
-                    title="Generate prompt (Ctrl+Enter)"
+                    title={cooldown > 0 ? `Please wait ${cooldown}s` : "Generate prompt (Ctrl+Enter)"}
                     data-testid="send-btn"
                   >
-                    {isGenerating
-                      ? <Sparkles className="w-4 h-4 animate-spin" />
-                      : <Send className="w-4 h-4" />
-                    }
+                    {isGenerating ? (
+                      <Sparkles className="w-4 h-4 animate-spin" />
+                    ) : cooldown > 0 ? (
+                      <span className="text-xs font-bold tabular-nums leading-none">{cooldown}s</span>
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               </div>
