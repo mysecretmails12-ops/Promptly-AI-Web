@@ -31,6 +31,10 @@ const VIDEO_EXAMPLES = [
   "A macro time-lapse of a flower blooming, dramatic lighting...",
 ];
 
+class QuotaExceededError extends Error {
+  constructor() { super("Daily generation limit reached. Please try again tomorrow."); }
+}
+
 async function callGeneratePrompt(payload: {
   userInput: string;
   type: "photo" | "video";
@@ -42,6 +46,7 @@ async function callGeneratePrompt(payload: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+  if (res.status === 429) throw new QuotaExceededError();
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: "Unknown error" }));
     throw new Error(err.error ?? "Failed to generate prompt");
@@ -59,6 +64,7 @@ export function PromptGenerator() {
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -102,7 +108,7 @@ export function PromptGenerator() {
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
 
   const generatePrompt = async () => {
-    if (isGenerating || cooldown > 0) return;
+    if (isGenerating || cooldown > 0 || quotaExceeded) return;
     if (!prompt.trim() && uploadedImages.length === 0) {
       toast({ title: "Input required", description: "Please enter a prompt idea or upload an image.", variant: "destructive" });
       return;
@@ -124,11 +130,20 @@ export function PromptGenerator() {
       setGeneratedPrompt(enhanced);
       addHistoryItem({ originalPrompt: prompt, enhancedPrompt: enhanced, type: activeTab });
     } catch (err) {
-      toast({
-        title: "Generation failed",
-        description: err instanceof Error ? err.message : "Please try again.",
-        variant: "destructive",
-      });
+      if (err instanceof QuotaExceededError) {
+        setQuotaExceeded(true);
+        toast({
+          title: "Daily limit reached",
+          description: "1,450 requests used today. Resets at midnight UTC.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Generation failed",
+          description: err instanceof Error ? err.message : "Please try again.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -210,16 +225,13 @@ export function PromptGenerator() {
 
               {/* Always-visible upload zone */}
               <div
-                className="w-full border-2 border-dashed border-border/60 rounded-xl p-5 flex flex-col items-center justify-center text-center hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer group"
+                className="w-full border-2 border-dashed border-border/60 rounded-xl p-5 flex items-center justify-center hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer group"
                 onClick={() => fileInputRef.current?.click()}
                 data-testid="upload-zone"
               >
-                <div className="mb-2 p-3 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors group-hover:scale-110 transform duration-200">
+                <div className="p-3 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors group-hover:scale-110 transform duration-200">
                   <Upload className="w-5 h-5 text-primary" />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Click or drag to upload — unlimited images
-                </p>
               </div>
 
               {/* Thumbnails row */}
@@ -275,7 +287,10 @@ export function PromptGenerator() {
                     }
                   }}
                   rows={4}
-                  className="w-full resize-none rounded-xl bg-black/30 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all p-3 pb-12 placeholder:text-transparent"
+                  className={cn(
+                    "w-full resize-none rounded-xl bg-black/30 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all pb-12 placeholder:text-transparent",
+                    prompt.length > 0 ? "pt-3 pl-3 pr-8" : "p-3"
+                  )}
                   data-testid="prompt-input"
                 />
 
@@ -310,16 +325,25 @@ export function PromptGenerator() {
                   </button>
                   <button
                     onClick={generatePrompt}
-                    disabled={isGenerating || cooldown > 0}
+                    disabled={isGenerating || cooldown > 0 || quotaExceeded}
                     className={cn(
-                      "relative p-2 rounded-lg bg-primary text-primary-foreground transition-all duration-200 shadow-md min-w-[36px] flex items-center justify-center",
-                      !isGenerating && cooldown === 0 && "hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105",
-                      (isGenerating || cooldown > 0) && "opacity-60 cursor-not-allowed"
+                      "relative p-2 rounded-lg text-primary-foreground transition-all duration-200 shadow-md min-w-[36px] flex items-center justify-center",
+                      quotaExceeded
+                        ? "bg-red-600/70 cursor-not-allowed"
+                        : !isGenerating && cooldown === 0
+                          ? "bg-primary hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105"
+                          : "bg-primary opacity-60 cursor-not-allowed"
                     )}
-                    title={cooldown > 0 ? `Please wait ${cooldown}s` : "Generate prompt (Ctrl+Enter)"}
+                    title={
+                      quotaExceeded ? "Daily limit reached — resets at midnight UTC"
+                        : cooldown > 0 ? `Please wait ${cooldown}s`
+                        : "Generate prompt (Ctrl+Enter)"
+                    }
                     data-testid="send-btn"
                   >
-                    {isGenerating ? (
+                    {quotaExceeded ? (
+                      <span className="text-[10px] font-bold leading-none">Limit</span>
+                    ) : isGenerating ? (
                       <Sparkles className="w-4 h-4 animate-spin" />
                     ) : cooldown > 0 ? (
                       <span className="text-xs font-bold tabular-nums leading-none">{cooldown}s</span>
