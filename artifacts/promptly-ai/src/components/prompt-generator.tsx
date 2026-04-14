@@ -1,12 +1,11 @@
 import React, { useState, useRef } from "react";
 import {
-  Sparkles, X, Copy, RefreshCw, ChevronDown, Check,
-  Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload
+  Sparkles, X, Copy, ChevronDown,
+  Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { usePromptHistory } from "@/hooks/use-prompt-history";
 import { TypewriterPlaceholder } from "./typewriter-placeholder";
 import { AnimatedTagline } from "./animated-tagline";
@@ -15,8 +14,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { cn } from "@/lib/utils";
 import logoPath from "@assets/logo.png";
-
-const MAX_IMAGES = 4;
 
 const PHOTO_STYLES = ["Cinematic", "Realistic", "Abstract", "Anime", "Polaroid", "35mm", "Macro", "Digital Art"];
 const PHOTO_MOODS = ["Dramatic", "Peaceful", "Energetic", "Mysterious", "Nostalgic", "Cyberpunk", "Ethereal"];
@@ -60,6 +57,7 @@ export function PromptGenerator() {
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -83,11 +81,10 @@ export function PromptGenerator() {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    const remaining = MAX_IMAGES - uploadedImages.length;
-    files.slice(0, remaining).forEach(file => {
+    files.forEach(file => {
       const reader = new FileReader();
       reader.onload = (event) => {
-        setUploadedImages(prev => prev.length >= MAX_IMAGES ? prev : [...prev, event.target?.result as string]);
+        setUploadedImages(prev => [...prev, event.target?.result as string]);
       };
       reader.readAsDataURL(file);
     });
@@ -107,7 +104,7 @@ export function PromptGenerator() {
     setGeneratedPrompt(null);
 
     try {
-      const userInput = prompt.trim() || (uploadedImages.length > 0 ? "Create a stunning composition from the reference images" : "");
+      const userInput = prompt.trim() || "Create a stunning composition from the reference images";
       const enhanced = await callGeneratePrompt({
         userInput,
         type: activeTab,
@@ -128,7 +125,18 @@ export function PromptGenerator() {
     }
   };
 
-  const copyToClipboard = async (text: string) => {
+  const copyToClipboard = async () => {
+    if (!generatedPrompt) return;
+    try {
+      await navigator.clipboard.writeText(generatedPrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({ title: "Failed to copy", variant: "destructive" });
+    }
+  };
+
+  const copyHistoryItem = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       toast({ title: "Copied to clipboard!" });
@@ -185,57 +193,48 @@ export function PromptGenerator() {
 
           <div className="p-4 md:p-6 space-y-6">
 
-            {/* Reference Images Section */}
+            {/* Reference Images — Unlimited */}
             <div className="w-full space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                  Reference Images (Optional)
-                </h3>
-                <span className="text-xs font-mono text-primary">
-                  {uploadedImages.length}/{MAX_IMAGES}
-                </span>
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                Reference Images (Optional — Unlimited)
+              </h3>
+
+              {/* Always-visible upload zone */}
+              <div
+                className="w-full border-2 border-dashed border-border/60 rounded-xl p-5 flex flex-col items-center justify-center text-center hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer group"
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="upload-zone"
+              >
+                <div className="mb-2 p-3 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors group-hover:scale-110 transform duration-200">
+                  <Upload className="w-5 h-5 text-primary" />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Click or drag to upload — unlimited images
+                </p>
               </div>
 
-              {/* Thumbnails row when images uploaded */}
+              {/* Thumbnails row */}
               {uploadedImages.length > 0 && (
-                <div className="flex gap-2 flex-wrap">
+                <div className="flex gap-2 flex-wrap pt-1">
                   {uploadedImages.map((src, idx) => (
-                    <div key={idx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-border group shrink-0">
+                    <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border group shrink-0">
                       <img src={src} alt={`Reference ${idx + 1}`} className="w-full h-full object-cover" />
                       <button
                         onClick={() => removeImage(idx)}
                         className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
                         data-testid={`remove-image-${idx}`}
                       >
-                        <X className="w-4 h-4 text-white" />
+                        <X className="w-3.5 h-3.5 text-white" />
                       </button>
                     </div>
                   ))}
-                  {uploadedImages.length < MAX_IMAGES && (
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-16 h-16 rounded-lg border-2 border-dashed border-border flex items-center justify-center hover:bg-white/5 transition-colors shrink-0"
-                      data-testid="add-image-btn"
-                    >
-                      <Plus className="w-5 h-5 text-muted-foreground" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Upload Zone */}
-              {uploadedImages.length === 0 && (
-                <div
-                  className="w-full border-2 border-dashed border-border/60 rounded-xl p-6 flex flex-col items-center justify-center text-center hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer group"
-                  onClick={() => fileInputRef.current?.click()}
-                  data-testid="upload-zone"
-                >
-                  <div className="mb-3 p-3 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors group-hover:scale-110 transform duration-200">
-                    <Upload className="w-6 h-6 text-primary" />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Click or drag to upload (up to {MAX_IMAGES})
-                  </p>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-14 h-14 rounded-lg border-2 border-dashed border-border/60 flex items-center justify-center hover:bg-primary/10 hover:border-primary/40 transition-colors shrink-0"
+                    data-testid="add-image-btn"
+                  >
+                    <Plus className="w-4 h-4 text-muted-foreground" />
+                  </button>
                 </div>
               )}
 
@@ -271,11 +270,7 @@ export function PromptGenerator() {
                   data-testid="prompt-input"
                 />
 
-                {/* Typewriter placeholder */}
-                <TypewriterPlaceholder
-                  examples={examples}
-                  isActive={prompt.length === 0}
-                />
+                <TypewriterPlaceholder examples={examples} isActive={prompt.length === 0} />
 
                 {/* Clear button top-right */}
                 {prompt.length > 0 && (
@@ -289,7 +284,7 @@ export function PromptGenerator() {
                   </button>
                 )}
 
-                {/* Mic + Send buttons bottom-right inside textarea */}
+                {/* Mic + Send buttons bottom-right */}
                 <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2">
                   <button
                     onClick={toggleMic}
@@ -315,11 +310,10 @@ export function PromptGenerator() {
                     title="Generate prompt (Ctrl+Enter)"
                     data-testid="send-btn"
                   >
-                    {isGenerating ? (
-                      <Sparkles className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
+                    {isGenerating
+                      ? <Sparkles className="w-4 h-4 animate-spin" />
+                      : <Send className="w-4 h-4" />
+                    }
                   </button>
                 </div>
               </div>
@@ -330,7 +324,7 @@ export function PromptGenerator() {
               )}
             </div>
 
-            {/* Modifiers */}
+            {/* Style + Mood */}
             <div className="space-y-4">
               <div>
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Style</h3>
@@ -372,59 +366,74 @@ export function PromptGenerator() {
               </div>
             </div>
 
-            {/* Generate Button */}
-            <div className="pt-2">
-              <Button
-                size="lg"
-                className={cn(
-                  "w-full h-14 text-lg font-bold rounded-xl transition-all duration-300 relative overflow-hidden group",
-                  !isGenerating && "hover:shadow-[0_0_25px_rgba(59,130,246,0.5)] hover:scale-[1.01]",
-                  isGenerating && "opacity-90 cursor-not-allowed"
-                )}
-                onClick={generatePrompt}
-                disabled={isGenerating}
-                data-testid="generate-btn"
-              >
-                {isGenerating ? (
-                  <span className="flex items-center">
-                    <Sparkles className="w-5 h-5 mr-2 animate-spin" />
-                    Crafting your prompt with Gemini AI...
-                  </span>
-                ) : (
-                  <span className="flex items-center">
-                    <Sparkles className="w-5 h-5 mr-2 group-hover:animate-pulse" />
-                    Generate Prompt
-                  </span>
-                )}
-              </Button>
-            </div>
+            {/* Generated Prompt Output — always present */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                Generated Prompt
+              </h3>
 
-            {/* Generated Result */}
-            {generatedPrompt && (
-              <div className="pt-4 animate-in slide-in-from-bottom-4 fade-in duration-500">
-                <Card className="border-primary/30 bg-primary/5 shadow-[0_0_30px_rgba(59,130,246,0.1)] relative overflow-hidden">
-                  <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-60" />
-                  <CardContent className="p-5">
-                    <div className="flex justify-between items-start mb-3">
-                      <h3 className="font-semibold text-primary flex items-center text-sm">
-                        <Check className="w-4 h-4 mr-2" /> Ready to use
-                      </h3>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => copyToClipboard(generatedPrompt)} className="h-8 w-8 hover:bg-primary/20 hover:text-primary transition-colors" data-testid="copy-result-btn">
-                          <Copy className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={generatePrompt} className="h-8 w-8 hover:bg-primary/20 hover:text-primary transition-colors" data-testid="regenerate-btn">
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
+              {/* Output box */}
+              <div className={cn(
+                "relative w-full rounded-xl border transition-all duration-300 min-h-[100px]",
+                generatedPrompt
+                  ? "bg-primary/5 border-primary/30 shadow-[0_0_20px_rgba(59,130,246,0.08)]"
+                  : "bg-black/20 border-border/40"
+              )}>
+                {/* Top accent line when populated */}
+                {generatedPrompt && (
+                  <div className="absolute top-0 left-0 w-full h-[2px] rounded-t-xl bg-gradient-to-r from-transparent via-primary to-transparent opacity-70" />
+                )}
+
+                <div className="p-4 pr-12">
+                  {isGenerating ? (
+                    <div className="flex items-center gap-3 text-muted-foreground">
+                      <Sparkles className="w-4 h-4 animate-spin text-primary shrink-0" />
+                      <span className="text-sm animate-pulse">Crafting your prompt with Gemini AI...</span>
                     </div>
-                    <p className="text-sm leading-relaxed text-foreground font-medium selection:bg-primary/30 selection:text-white">
+                  ) : generatedPrompt ? (
+                    <p className="text-sm leading-relaxed text-foreground font-medium selection:bg-primary/30 selection:text-white" data-testid="generated-prompt-text">
                       {generatedPrompt}
                     </p>
-                  </CardContent>
-                </Card>
+                  ) : (
+                    <p className="text-sm text-muted-foreground/50 italic">
+                      Your generated prompt will appear here...
+                    </p>
+                  )}
+                </div>
+
+                {/* Copy button — top-right inside the box */}
+                {generatedPrompt && !isGenerating && (
+                  <button
+                    onClick={copyToClipboard}
+                    className={cn(
+                      "absolute top-3 right-3 p-1.5 rounded-lg transition-all duration-200",
+                      copied
+                        ? "text-green-400 bg-green-400/10"
+                        : "text-muted-foreground hover:text-primary hover:bg-primary/10"
+                    )}
+                    title="Copy to clipboard"
+                    data-testid="copy-result-btn"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                )}
               </div>
-            )}
+
+              {/* Regenerate button — below the output box */}
+              {generatedPrompt && !isGenerating && (
+                <div className="flex justify-end pt-1 animate-in fade-in duration-300">
+                  <button
+                    onClick={generatePrompt}
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors px-3 py-1.5 rounded-lg hover:bg-primary/10"
+                    data-testid="regenerate-btn"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Regenerate
+                  </button>
+                </div>
+              )}
+            </div>
+
           </div>
         </Tabs>
       </div>
@@ -455,7 +464,7 @@ export function PromptGenerator() {
                   </div>
                   <p className="text-foreground truncate font-medium text-xs">{item.enhancedPrompt}</p>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => copyToClipboard(item.enhancedPrompt)} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8" data-testid={`copy-history-${i}`}>
+                <Button variant="ghost" size="icon" onClick={() => copyHistoryItem(item.enhancedPrompt)} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8" data-testid={`copy-history-${i}`}>
                   <Copy className="w-3.5 h-3.5" />
                 </Button>
               </div>
