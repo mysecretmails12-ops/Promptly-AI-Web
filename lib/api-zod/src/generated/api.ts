@@ -14,3 +14,17 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Generate AI prompt using Gemini
+ */
+export const GeneratePromptBody = zod.object({
+  userInput: zod.string().describe("The user's raw idea in any language"),
+  type: zod.enum(["photo", "video"]),
+  styles: zod.array(zod.string()).optional(),
+  moods: zod.array(zod.string()).optional(),
+});
+
+export const GeneratePromptResponse = zod.object({
+  prompt: zod.string(),
+});

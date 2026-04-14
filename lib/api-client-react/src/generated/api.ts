@@ -5,18 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ErrorResponse,
+  GeneratePromptBody,
+  GeneratedPromptResponse,
+  HealthStatus,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +107,89 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Generate AI prompt using Gemini
+ */
+export const getGeneratePromptUrl = () => {
+  return `/api/generate-prompt`;
+};
+
+export const generatePrompt = async (
+  generatePromptBody: GeneratePromptBody,
+  options?: RequestInit,
+): Promise<GeneratedPromptResponse> => {
+  return customFetch<GeneratedPromptResponse>(getGeneratePromptUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generatePromptBody),
+  });
+};
+
+export const getGeneratePromptMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generatePrompt>>,
+    TError,
+    { data: BodyType<GeneratePromptBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generatePrompt>>,
+  TError,
+  { data: BodyType<GeneratePromptBody> },
+  TContext
+> => {
+  const mutationKey = ["generatePrompt"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generatePrompt>>,
+    { data: BodyType<GeneratePromptBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generatePrompt(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GeneratePromptMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generatePrompt>>
+>;
+export type GeneratePromptMutationBody = BodyType<GeneratePromptBody>;
+export type GeneratePromptMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate AI prompt using Gemini
+ */
+export const useGeneratePrompt = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generatePrompt>>,
+    TError,
+    { data: BodyType<GeneratePromptBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generatePrompt>>,
+  TError,
+  { data: BodyType<GeneratePromptBody> },
+  TContext
+> => {
+  return useMutation(getGeneratePromptMutationOptions(options));
+};

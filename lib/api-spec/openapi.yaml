@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: prompts
+    description: AI prompt generation
 paths:
   /healthz:
     get:
@@ -24,6 +26,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /generate-prompt:
+    post:
+      operationId: generatePrompt
+      tags: [prompts]
+      summary: Generate AI prompt using Gemini
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeneratePromptBody"
+      responses:
+        "200":
+          description: Generated prompt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedPromptResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +65,37 @@ components:
           type: string
       required:
         - status
-
+    GeneratePromptBody:
+      type: object
+      properties:
+        userInput:
+          type: string
+          description: The user's raw idea in any language
+        type:
+          type: string
+          enum: [photo, video]
+        styles:
+          type: array
+          items:
+            type: string
+        moods:
+          type: array
+          items:
+            type: string
+      required:
+        - userInput
+        - type
+    GeneratedPromptResponse:
+      type: object
+      properties:
+        prompt:
+          type: string
+      required:
+        - prompt
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

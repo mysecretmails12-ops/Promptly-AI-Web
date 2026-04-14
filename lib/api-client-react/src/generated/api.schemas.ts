@@ -8,3 +8,27 @@
 export interface HealthStatus {
   status: string;
 }
+
+export type GeneratePromptBodyType =
+  (typeof GeneratePromptBodyType)[keyof typeof GeneratePromptBodyType];
+
+export const GeneratePromptBodyType = {
+  photo: "photo",
+  video: "video",
+} as const;
+
+export interface GeneratePromptBody {
+  /** The user's raw idea in any language */
+  userInput: string;
+  type: GeneratePromptBodyType;
+  styles?: string[];
+  moods?: string[];
+}
+
+export interface GeneratedPromptResponse {
+  prompt: string;
+}
+
+export interface ErrorResponse {
+  error: string;
+}

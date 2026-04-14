@@ -6,4 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./errorResponse";
+export * from "./generatedPromptResponse";
+export * from "./generatePromptBody";
+export * from "./generatePromptBodyType";
 export * from "./healthStatus";
