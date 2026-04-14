@@ -11,18 +11,19 @@ if (!apiKey) {
   );
 }
 
+// When using the Replit AI integration proxy, we need to point at its base URL.
+// When using a direct GEMINI_API_KEY we use the SDK defaults (v1beta) so that
+// systemInstruction and other beta features remain available.
 const useIntegrationProxy =
   !process.env.GEMINI_API_KEY &&
   !!process.env.AI_INTEGRATIONS_GEMINI_BASE_URL;
 
-export const ai = new GoogleGenAI(
-  useIntegrationProxy
-    ? {
-        apiKey,
-        httpOptions: {
-          apiVersion: "",
-          baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL!,
-        },
-      }
-    : { apiKey },
-);
+export const ai = useIntegrationProxy
+  ? new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        apiVersion: "",
+        baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL!,
+      },
+    })
+  : new GoogleGenAI({ apiKey });
