@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { auth, onAuthStateChanged, type User } from "@/lib/firebase";
 
+const ADMIN_EMAIL = "invisibilmails@gmail.com";
+
 export interface AuthState {
   user: User | null;
   loading: boolean;
+  isAdmin: boolean;
 }
 
 export function useAuth(): AuthState {
@@ -18,5 +21,7 @@ export function useAuth(): AuthState {
     return unsubscribe;
   }, []);
 
-  return { user, loading };
+  const isAdmin = user?.email === ADMIN_EMAIL;
+
+  return { user, loading, isAdmin };
 }

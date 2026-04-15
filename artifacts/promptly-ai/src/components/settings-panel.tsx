@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import {
   Moon, Sun, Vibrate, Shield, FileText,
-  Bug, Mail, Info, ChevronRight
+  Bug, Mail, Info, ChevronRight, Terminal
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,8 @@ interface SettingsPanelProps {
   versionTapCount: number;
   isDark: boolean;
   onThemeToggle: (dark: boolean) => void;
+  isAdmin?: boolean;
+  onMasterControl?: () => void;
 }
 
 export function SettingsPanel({
@@ -23,6 +25,8 @@ export function SettingsPanel({
   onVersionTap,
   isDark,
   onThemeToggle,
+  isAdmin = false,
+  onMasterControl,
 }: SettingsPanelProps) {
   const [haptic, setHaptic] = useState(false);
 
