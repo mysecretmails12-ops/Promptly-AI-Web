@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { createRoot } from "react-dom/client";
 import {
   Sparkles, X, Copy, ChevronDown,
   Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw
@@ -109,6 +109,59 @@ export function PromptGenerator() {
   const handleThemeToggle = useCallback((dark: boolean) => {
     setIsDark(dark);
     document.documentElement.classList.toggle("dark", dark);
+  }, []);
+
+  // Imperative DOM injection — completely outside React tree, immune to overflow/transform parents
+  const openSettingsRef = useRef(() => setSettingsOpen(true));
+  openSettingsRef.current = () => setSettingsOpen(true);
+
+  useEffect(() => {
+    // Inject CSS rule with !important directly into document head
+    const styleEl = document.createElement("style");
+    styleEl.id = "promptly-eye-btn-style";
+    styleEl.textContent = `
+      #promptly-eye-btn {
+        position: fixed !important;
+        top: 20px !important;
+        right: 20px !important;
+        z-index: 2147483647 !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 6px !important;
+        cursor: pointer !important;
+        border-radius: 10px !important;
+        line-height: 0 !important;
+        transform: translateZ(0) !important;
+        -webkit-transform: translateZ(0) !important;
+        will-change: transform !important;
+        touch-action: manipulation !important;
+      }
+    `;
+    document.head.appendChild(styleEl);
+
+    // Create the container and mount a separate React root into it
+    const container = document.createElement("div");
+    container.id = "promptly-eye-root";
+    document.body.appendChild(container);
+
+    const root = createRoot(container);
+    root.render(
+      <button
+        id="promptly-eye-btn"
+        aria-label="Open Settings"
+        onClick={() => openSettingsRef.current()}
+      >
+        <CyberneticEyeIcon size={34} />
+      </button>
+    );
+
+    return () => {
+      root.unmount();
+      document.body.removeChild(container);
+      const s = document.getElementById("promptly-eye-btn-style");
+      if (s) document.head.removeChild(s);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Cooldown countdown
@@ -288,28 +341,7 @@ export function PromptGenerator() {
         <AnimatedTagline />
       </header>
 
-      {/* Fixed Cybernetic Eye — rendered via portal to escape overflow:hidden parents */}
-      {createPortal(
-        <button
-          onClick={() => setSettingsOpen(true)}
-          aria-label="Open Settings"
-          style={{
-            position: "fixed",
-            top: "10px",
-            right: "12px",
-            zIndex: 9999,
-            padding: "6px",
-            borderRadius: "10px",
-            background: "transparent",
-            border: "none",
-            cursor: "pointer",
-            lineHeight: 0,
-          }}
-        >
-          <CyberneticEyeIcon size={34} />
-        </button>,
-        document.body
-      )}
+      {/* Eye button is mounted imperatively via useEffect above — not rendered here */}
 
       {/* Settings Panel */}
       <SettingsPanel
