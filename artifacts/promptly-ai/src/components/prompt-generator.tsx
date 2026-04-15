@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Sparkles, X, Copy, ChevronDown,
   Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw
@@ -287,14 +288,28 @@ export function PromptGenerator() {
         <AnimatedTagline />
       </header>
 
-      {/* Fixed Cybernetic Eye Settings Button — top-right of viewport */}
-      <button
-        onClick={() => setSettingsOpen(true)}
-        className="fixed top-2 right-3 z-50 p-1.5 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors"
-        aria-label="Open Settings"
-      >
-        <CyberneticEyeIcon size={34} />
-      </button>
+      {/* Fixed Cybernetic Eye — rendered via portal to escape overflow:hidden parents */}
+      {createPortal(
+        <button
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Open Settings"
+          style={{
+            position: "fixed",
+            top: "10px",
+            right: "12px",
+            zIndex: 9999,
+            padding: "6px",
+            borderRadius: "10px",
+            background: "transparent",
+            border: "none",
+            cursor: "pointer",
+            lineHeight: 0,
+          }}
+        >
+          <CyberneticEyeIcon size={34} />
+        </button>,
+        document.body
+      )}
 
       {/* Settings Panel */}
       <SettingsPanel
