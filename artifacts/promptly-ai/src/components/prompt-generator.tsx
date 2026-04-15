@@ -245,7 +245,13 @@ export function PromptGenerator() {
             alt="Promptly.AI logo"
             className="w-14 h-14 md:w-16 md:h-16 object-contain rounded-xl shadow-[0_0_20px_rgba(59,130,246,0.4)]"
           />
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white drop-shadow-md">
+          <h1
+            className="text-4xl md:text-5xl font-extrabold tracking-tight text-white"
+            style={{
+              textShadow:
+                "0 0 8px rgba(147,210,255,0.9), 0 0 20px rgba(100,180,255,0.6), 0 0 40px rgba(59,130,246,0.4)",
+            }}
+          >
             Promptly.AI
           </h1>
         </div>
@@ -280,9 +286,6 @@ export function PromptGenerator() {
 
             {/* Reference Images — Unlimited */}
             <div className="w-full space-y-2">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                Reference Images (Optional — Unlimited)
-              </h3>
 
               {/* Always-visible upload zone */}
               <div
