@@ -19,3 +19,11 @@ export const ai = new GoogleGenAI({
     baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
   },
 });
+
+/**
+ * Create a GoogleGenAI client with a custom API key.
+ * Used for multi-key rotation in the admin panel.
+ */
+export function createClient(apiKey: string): GoogleGenAI {
+  return new GoogleGenAI({ apiKey });
+}

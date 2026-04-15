@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Sparkles, X, Copy, ChevronDown,
   Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw
@@ -14,6 +14,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { cn } from "@/lib/utils";
 import logoPath from "@assets/logo.png";
+import { CyberneticEyeIcon } from "./cybernetic-eye-icon";
+import { SettingsPanel } from "./settings-panel";
+import { MasterControlPanel } from "./master-control";
 
 const PHOTO_STYLES = ["Cinematic", "Realistic", "Abstract", "Anime", "Polaroid", "35mm", "Macro", "Digital Art"];
 const PHOTO_MOODS = ["Dramatic", "Peaceful", "Energetic", "Mysterious", "Nostalgic", "Cyberpunk", "Ethereal"];
@@ -80,6 +83,32 @@ export function PromptGenerator() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Settings & Admin state
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [masterControlOpen, setMasterControlOpen] = useState(false);
+  const [versionTapCount, setVersionTapCount] = useState(0);
+  const [isDark, setIsDark] = useState(true);
+  const versionTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleVersionTap = useCallback(() => {
+    setVersionTapCount(prev => {
+      const next = prev + 1;
+      if (versionTapTimerRef.current) clearTimeout(versionTapTimerRef.current);
+      if (next >= 5) {
+        setMasterControlOpen(true);
+        setSettingsOpen(false);
+        return 0;
+      }
+      versionTapTimerRef.current = setTimeout(() => setVersionTapCount(0), 3000);
+      return next;
+    });
+  }, []);
+
+  const handleThemeToggle = useCallback((dark: boolean) => {
+    setIsDark(dark);
+    document.documentElement.classList.toggle("dark", dark);
+  }, []);
 
   // Cooldown countdown
   useEffect(() => {
@@ -238,7 +267,16 @@ export function PromptGenerator() {
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Header */}
-      <header className="flex flex-col items-center justify-center text-center space-y-3 mb-8">
+      <header className="relative flex flex-col items-center justify-center text-center space-y-3 mb-8">
+        {/* Cybernetic Eye Settings Button */}
+        <button
+          onClick={() => setSettingsOpen(true)}
+          className="absolute right-0 top-0 p-2 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors group"
+          aria-label="Open Settings"
+        >
+          <CyberneticEyeIcon size={32} />
+        </button>
+
         <div className="flex items-center justify-center gap-3 mb-1">
           <img
             src={logoPath}
@@ -257,6 +295,22 @@ export function PromptGenerator() {
         </div>
         <AnimatedTagline />
       </header>
+
+      {/* Settings Panel */}
+      <SettingsPanel
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        onVersionTap={handleVersionTap}
+        versionTapCount={versionTapCount}
+        isDark={isDark}
+        onThemeToggle={handleThemeToggle}
+      />
+
+      {/* Master Control Panel */}
+      <MasterControlPanel
+        open={masterControlOpen}
+        onOpenChange={setMasterControlOpen}
+      />
 
       {/* Main Content */}
       <div className="bg-card rounded-2xl border border-border shadow-xl overflow-hidden backdrop-blur-xl">

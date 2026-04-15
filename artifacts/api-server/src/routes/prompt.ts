@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
-import { ai } from "@workspace/integrations-gemini-ai";
+import { ai as defaultAi, createClient } from "@workspace/integrations-gemini-ai";
 import { GeneratePromptBody, GeneratePromptResponse } from "@workspace/api-zod";
 import fs from "fs";
 import path from "path";
+import { loadKeys, saveKeys, loadConfig } from "./admin";
 
 const router: IRouter = Router();
 
@@ -25,17 +26,75 @@ function readQuota(): { date: string; count: number } {
 function checkAndIncrementQuota(): { allowed: boolean; remaining: number } {
   const today = todayUTC();
   const q = readQuota();
-
   const count = q.date === today ? q.count : 0;
-
   if (count >= DAILY_LIMIT) {
     return { allowed: false, remaining: 0 };
   }
-
   const updated = { date: today, count: count + 1 };
   try { fs.writeFileSync(QUOTA_FILE, JSON.stringify(updated)); } catch { /* non-fatal */ }
-
   return { allowed: true, remaining: DAILY_LIMIT - updated.count };
+}
+
+// ── Multi-key AI client factory ───────────────────────────────────────────────
+function getAIClient(apiKey?: string) {
+  if (apiKey && apiKey.trim()) {
+    return createClient(apiKey.trim());
+  }
+  return defaultAi;
+}
+
+async function generateWithRotation(
+  model: string,
+  temperature: number,
+  contents: Parameters<GoogleGenAI["models"]["generateContent"]>[0]["contents"],
+  systemInstruction: string,
+): Promise<string> {
+  const store = loadKeys();
+  const validKeys = store.keys.filter(Boolean);
+
+  // Build a list of clients to try: active index first, then others, then default
+  const orderedKeys: Array<string | null> = [];
+  if (validKeys.length > 0) {
+    const start = Math.min(store.activeIndex, validKeys.length - 1);
+    for (let i = 0; i < validKeys.length; i++) {
+      orderedKeys.push(validKeys[(start + i) % validKeys.length]);
+    }
+  }
+  orderedKeys.push(null); // fallback: use default integration key
+
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < orderedKeys.length; attempt++) {
+    const keyEntry = orderedKeys[attempt];
+    try {
+      const client = getAIClient(keyEntry ?? undefined);
+      const response = await client.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction,
+          maxOutputTokens: 8192,
+          temperature,
+        },
+      });
+      const text = response.text?.trim() ?? "";
+      if (!text) throw new Error("Empty response from model");
+
+      // On success, if this was a rotated key, update active index
+      if (attempt > 0 && validKeys.length > 0 && keyEntry) {
+        const newIndex = validKeys.indexOf(keyEntry);
+        if (newIndex >= 0) {
+          saveKeys({ keys: store.keys, activeIndex: newIndex });
+        }
+      }
+      return text;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      const msg = lastError.message.toLowerCase();
+      const isQuotaError = msg.includes("quota") || msg.includes("429") || msg.includes("rate") || msg.includes("limit");
+      if (!isQuotaError) throw lastError; // non-quota errors: fail fast
+    }
+  }
+  throw lastError ?? new Error("All API keys exhausted");
 }
 
 // ── System instruction ───────────────────────────────────────────────────────
@@ -64,7 +123,6 @@ OUTPUT FORMAT:
 
 // ── Route ────────────────────────────────────────────────────────────────────
 router.post("/generate-prompt", async (req, res) => {
-  // Quota check
   const quota = checkAndIncrementQuota();
   if (!quota.allowed) {
     res.status(429).json({
@@ -87,6 +145,10 @@ router.post("/generate-prompt", async (req, res) => {
     return;
   }
 
+  const config = loadConfig();
+  const model = config.model ?? "gemini-2.5-flash";
+  const temperature = Math.max(0, Math.min(2, (config.creativeIntensity ?? 50) / 50));
+
   const userMessage = `User's raw idea (may be in any language): "${userInput}"
 ${styles.length > 0 ? `\nSelected styles: ${styles.join(", ")}` : ""}
 ${moods.length > 0 ? `\nSelected moods: ${moods.join(", ")}` : ""}
@@ -95,22 +157,12 @@ ${moods.length > 0 ? `\nSelected moods: ${moods.join(", ")}` : ""}
 Generate the professional ${type} prompt now:`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ role: "user", parts: [{ text: userMessage }] }],
-      config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        maxOutputTokens: 8192,
-        temperature: 0.85,
-      },
-    });
-
-    const promptText = response.text?.trim() ?? "";
-
-    if (!promptText) {
-      res.status(500).json({ error: "Gemini returned an empty response. Please try again." });
-      return;
-    }
+    const promptText = await generateWithRotation(
+      model,
+      temperature,
+      [{ role: "user", parts: [{ text: userMessage }] }],
+      SYSTEM_INSTRUCTION,
+    );
 
     const result = GeneratePromptResponse.parse({ prompt: promptText });
     res.set("X-Quota-Remaining", String(quota.remaining));
