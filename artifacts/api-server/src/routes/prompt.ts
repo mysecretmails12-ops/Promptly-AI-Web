@@ -96,11 +96,11 @@ Generate the professional ${type} prompt now:`;
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-1.5-flash-latest",
+      model: "gemini-2.5-flash",
       contents: [{ role: "user", parts: [{ text: userMessage }] }],
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
-        maxOutputTokens: 512,
+        maxOutputTokens: 8192,
         temperature: 0.85,
       },
     });
