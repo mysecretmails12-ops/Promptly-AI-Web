@@ -267,16 +267,7 @@ export function PromptGenerator() {
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Header */}
-      <header className="relative flex flex-col items-center justify-center text-center space-y-3 mb-8">
-        {/* Cybernetic Eye Settings Button */}
-        <button
-          onClick={() => setSettingsOpen(true)}
-          className="absolute right-0 top-0 p-2 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors group"
-          aria-label="Open Settings"
-        >
-          <CyberneticEyeIcon size={32} />
-        </button>
-
+      <header className="flex flex-col items-center justify-center text-center space-y-3 mb-8">
         <div className="flex items-center justify-center gap-3 mb-1">
           <img
             src={logoPath}
@@ -295,6 +286,15 @@ export function PromptGenerator() {
         </div>
         <AnimatedTagline />
       </header>
+
+      {/* Fixed Cybernetic Eye Settings Button — top-right of viewport */}
+      <button
+        onClick={() => setSettingsOpen(true)}
+        className="fixed top-4 right-4 z-50 p-2 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors"
+        aria-label="Open Settings"
+      >
+        <CyberneticEyeIcon size={34} />
+      </button>
 
       {/* Settings Panel */}
       <SettingsPanel
