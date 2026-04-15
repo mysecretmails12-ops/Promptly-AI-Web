@@ -18,6 +18,9 @@ import logoPath from "@assets/logo.png";
 import { CyberneticEyeIcon } from "./cybernetic-eye-icon";
 import { SettingsPanel } from "./settings-panel";
 import { MasterControlPanel } from "./master-control";
+import { GoogleSignInModal } from "./google-sign-in-modal";
+import { useAuth } from "@/hooks/use-auth";
+import { signOutUser } from "@/lib/firebase";
 
 const PHOTO_STYLES = ["Cinematic", "Realistic", "Abstract", "Anime", "Polaroid", "35mm", "Macro", "Digital Art"];
 const PHOTO_MOODS = ["Dramatic", "Peaceful", "Energetic", "Mysterious", "Nostalgic", "Cyberpunk", "Ethereal"];
@@ -84,6 +87,10 @@ export function PromptGenerator() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Auth
+  const { user, loading: authLoading } = useAuth();
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
 
   // Settings & Admin state
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -249,6 +256,11 @@ export function PromptGenerator() {
 
   const generatePrompt = async () => {
     if (isGenerating || cooldown > 0 || quotaExceeded) return;
+    // Require sign-in before generating
+    if (!user) {
+      setSignInModalOpen(true);
+      return;
+    }
     if (!prompt.trim() && uploadedImages.length === 0) {
       toast({ title: "Input required", description: "Please enter a prompt idea or upload an image.", variant: "destructive" });
       return;
@@ -341,7 +353,7 @@ export function PromptGenerator() {
         <AnimatedTagline />
       </header>
 
-      {/* Eye button is mounted imperatively via useEffect above — not rendered here */}
+      {/* Eye button + user avatar — mounted imperatively via useEffect above */}
 
       {/* Settings Panel */}
       <SettingsPanel
@@ -358,6 +370,64 @@ export function PromptGenerator() {
         open={masterControlOpen}
         onOpenChange={setMasterControlOpen}
       />
+
+      {/* Google Sign-In Modal */}
+      <GoogleSignInModal
+        open={signInModalOpen}
+        onOpenChange={setSignInModalOpen}
+      />
+
+      {/* User avatar — fixed top-right, left of settings eye */}
+      {user && (
+        <div
+          style={{
+            position: "fixed",
+            top: "14px",
+            right: "72px",
+            zIndex: 9998,
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <button
+            onClick={() => signOutUser()}
+            title={`Signed in as ${user.displayName ?? user.email}\nClick to sign out`}
+            style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }}
+          >
+            {user.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt={user.displayName ?? "User"}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: "50%",
+                  border: "2px solid rgba(0,200,255,0.6)",
+                  boxShadow: "0 0 10px rgba(0,200,255,0.4)",
+                  objectFit: "cover",
+                }}
+              />
+            ) : (
+              <div style={{
+                width: 34,
+                height: 34,
+                borderRadius: "50%",
+                background: "linear-gradient(135deg,#00c8ff,#3b82f6)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 14,
+                fontWeight: 700,
+                color: "white",
+                border: "2px solid rgba(0,200,255,0.5)",
+              }}>
+                {(user.displayName ?? user.email ?? "U")[0].toUpperCase()}
+              </div>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Main Content */}
       <div className="bg-card rounded-2xl border border-border shadow-xl overflow-hidden backdrop-blur-xl">
