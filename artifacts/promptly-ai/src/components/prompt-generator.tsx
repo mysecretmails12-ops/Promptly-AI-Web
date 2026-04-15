@@ -290,7 +290,7 @@ export function PromptGenerator() {
       {/* Fixed Cybernetic Eye Settings Button — top-right of viewport */}
       <button
         onClick={() => setSettingsOpen(true)}
-        className="fixed top-4 right-4 z-50 p-2 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors"
+        className="fixed top-2 right-3 z-50 p-1.5 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors"
         aria-label="Open Settings"
       >
         <CyberneticEyeIcon size={34} />
