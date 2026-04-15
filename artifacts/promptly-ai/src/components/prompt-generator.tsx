@@ -55,6 +55,13 @@ async function callGeneratePrompt(payload: {
   return data.prompt as string;
 }
 
+const OUTPUT_PLACEHOLDERS = [
+  "Waiting for your next vision...",
+  "The magic happens here...",
+  "Describe your idea above and watch it transform...",
+  "Your AI-crafted vision will appear here...",
+];
+
 export function PromptGenerator() {
   const [activeTab, setActiveTab] = useState<"photo" | "video">("photo");
   const [prompt, setPrompt] = useState("");
@@ -62,18 +69,68 @@ export function PromptGenerator() {
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
+  const [displayedText, setDisplayedText] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const [outputPlaceholderIdx, setOutputPlaceholderIdx] = useState(0);
+  const [outputPlaceholderVisible, setOutputPlaceholderVisible] = useState(true);
   const [copied, setCopied] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Cooldown countdown
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setTimeout(() => setCooldown(c => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
+
+  // Cycle output placeholder with fade
+  useEffect(() => {
+    if (generatedPrompt || isGenerating) return;
+    const interval = setInterval(() => {
+      setOutputPlaceholderVisible(false);
+      setTimeout(() => {
+        setOutputPlaceholderIdx(i => (i + 1) % OUTPUT_PLACEHOLDERS.length);
+        setOutputPlaceholderVisible(true);
+      }, 400);
+    }, 3200);
+    return () => clearInterval(interval);
+  }, [generatedPrompt, isGenerating]);
+
+  // Typing animation when a new prompt arrives
+  useEffect(() => {
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+
+    if (!generatedPrompt) {
+      setDisplayedText("");
+      setIsTyping(false);
+      return;
+    }
+
+    setDisplayedText("");
+    setIsTyping(true);
+
+    let i = 0;
+    // Adaptive speed: target ~2 seconds max for long prompts, faster for short
+    const msPerChar = Math.max(12, Math.min(28, 2400 / generatedPrompt.length));
+
+    const tick = () => {
+      i++;
+      setDisplayedText(generatedPrompt.slice(0, i));
+      if (i < generatedPrompt.length) {
+        typingTimerRef.current = setTimeout(tick, msPerChar);
+      } else {
+        setIsTyping(false);
+      }
+    };
+
+    typingTimerRef.current = setTimeout(tick, msPerChar);
+    return () => { if (typingTimerRef.current) clearTimeout(typingTimerRef.current); };
+  }, [generatedPrompt]);
 
   const { history, addHistoryItem } = usePromptHistory();
   const { toast } = useToast();
@@ -154,7 +211,11 @@ export function PromptGenerator() {
     try {
       await navigator.clipboard.writeText(generatedPrompt);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      // Brief "Copied!" flash, then wipe the output area back to placeholder
+      setTimeout(() => {
+        setCopied(false);
+        setGeneratedPrompt(null);
+      }, 900);
     } catch {
       toast({ title: "Failed to copy", variant: "destructive" });
     }
@@ -402,37 +463,44 @@ export function PromptGenerator() {
               </div>
             </div>
 
-            {/* Generated Prompt Output — always present */}
+            {/* Your AI Vision Output — always present */}
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                Generated Prompt
+                Your AI Vision
               </h3>
 
               {/* Output box */}
               <div className={cn(
-                "relative w-full rounded-xl border transition-all duration-300 min-h-[100px]",
-                generatedPrompt
-                  ? "bg-primary/5 border-primary/30 shadow-[0_0_20px_rgba(59,130,246,0.08)]"
+                "relative w-full rounded-xl border transition-all duration-500 min-h-[110px]",
+                generatedPrompt || isGenerating
+                  ? "bg-primary/5 border-primary/30 shadow-[0_0_24px_rgba(59,130,246,0.1)]"
                   : "bg-black/20 border-border/40"
               )}>
-                {/* Top accent line when populated */}
-                {generatedPrompt && (
-                  <div className="absolute top-0 left-0 w-full h-[2px] rounded-t-xl bg-gradient-to-r from-transparent via-primary to-transparent opacity-70" />
-                )}
+                {/* Top accent gradient line */}
+                <div className={cn(
+                  "absolute top-0 left-0 w-full h-[2px] rounded-t-xl bg-gradient-to-r from-transparent via-primary to-transparent transition-opacity duration-500",
+                  generatedPrompt || isGenerating ? "opacity-70" : "opacity-0"
+                )} />
 
                 <div className="p-4 pr-12">
                   {isGenerating ? (
                     <div className="flex items-center gap-3 text-muted-foreground">
                       <Sparkles className="w-4 h-4 animate-spin text-primary shrink-0" />
-                      <span className="text-sm animate-pulse">Crafting your prompt with Gemini AI...</span>
+                      <span className="text-sm animate-pulse">Crafting your AI vision with Gemini...</span>
                     </div>
                   ) : generatedPrompt ? (
                     <p className="text-sm leading-relaxed text-foreground font-medium selection:bg-primary/30 selection:text-white" data-testid="generated-prompt-text">
-                      {generatedPrompt}
+                      {displayedText}
+                      {isTyping && (
+                        <span className="inline-block w-[2px] h-[1em] bg-primary ml-[1px] align-middle animate-[blink_0.7s_step-end_infinite]" />
+                      )}
                     </p>
                   ) : (
-                    <p className="text-sm text-muted-foreground/50 italic">
-                      Your generated prompt will appear here...
+                    <p
+                      className="text-sm text-muted-foreground/50 italic transition-opacity duration-400"
+                      style={{ opacity: outputPlaceholderVisible ? 1 : 0 }}
+                    >
+                      {OUTPUT_PLACEHOLDERS[outputPlaceholderIdx]}
                     </p>
                   )}
                 </div>
@@ -444,10 +512,10 @@ export function PromptGenerator() {
                     className={cn(
                       "absolute top-3 right-3 p-1.5 rounded-lg transition-all duration-200",
                       copied
-                        ? "text-green-400 bg-green-400/10"
+                        ? "text-green-400 bg-green-400/10 scale-110"
                         : "text-muted-foreground hover:text-primary hover:bg-primary/10"
                     )}
-                    title="Copy to clipboard"
+                    title={copied ? "Copied! Clearing..." : "Copy & clear"}
                     data-testid="copy-result-btn"
                   >
                     <Copy className="w-4 h-4" />
@@ -455,8 +523,8 @@ export function PromptGenerator() {
                 )}
               </div>
 
-              {/* Regenerate button — below the output box */}
-              {generatedPrompt && !isGenerating && (
+              {/* Regenerate button — below the output box, shown once typing finishes */}
+              {generatedPrompt && !isGenerating && !isTyping && (
                 <div className="flex justify-end pt-1 animate-in fade-in duration-300">
                   <button
                     onClick={generatePrompt}
