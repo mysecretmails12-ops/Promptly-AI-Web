@@ -279,13 +279,12 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
           )}
         </div>
 
-        {/* Tagline — glow phase only, anchored near bottom */}
+        {/* Tagline — glow phase only, directly below the logo */}
         {showTagline && (
           <div
             className="tagline-in"
             style={{
-              position: "absolute",
-              bottom: "14%",
+              marginTop: 28,
               fontSize: 13.5,
               fontWeight: 400,
               letterSpacing: "0.07em",
@@ -295,7 +294,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
               userSelect: "none",
             }}
           >
-            Powering the next generation of AI Art
+            Turn your imagination into perfect AI prompts.
           </div>
         )}
       </div>
