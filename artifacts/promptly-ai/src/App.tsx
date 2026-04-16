@@ -4,7 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
-import { useEffect } from "react";
+import { SplashScreen } from "@/components/splash-screen";
+import { useEffect, useState } from "react";
 
 const queryClient = new QueryClient();
 
@@ -18,7 +19,8 @@ function Router() {
 }
 
 function App() {
-  // Force dark mode for the premium vibe
+  const [splashDone, setSplashDone] = useState(false);
+
   useEffect(() => {
     document.documentElement.classList.add("dark");
   }, []);
@@ -30,6 +32,7 @@ function App() {
           <Router />
         </WouterRouter>
         <Toaster />
+        {!splashDone && <SplashScreen onComplete={() => setSplashDone(true)} />}
       </TooltipProvider>
     </QueryClientProvider>
   );
