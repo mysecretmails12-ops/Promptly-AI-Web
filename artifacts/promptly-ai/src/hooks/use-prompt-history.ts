@@ -8,21 +8,31 @@ export interface PromptHistoryItem {
   timestamp: number;
 }
 
-export function usePromptHistory() {
-  const [history, setHistory] = useState<PromptHistoryItem[]>(() => {
-    try {
-      const stored = localStorage.getItem("promptly_history");
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
+export function usePromptHistory(userId?: string | null) {
+  const storageKey = userId ? `promptly_history_${userId}` : null;
+
+  const [history, setHistory] = useState<PromptHistoryItem[]>([]);
 
   useEffect(() => {
-    localStorage.setItem("promptly_history", JSON.stringify(history));
-  }, [history]);
+    if (!storageKey) {
+      setHistory([]);
+      return;
+    }
+    try {
+      const stored = localStorage.getItem(storageKey);
+      setHistory(stored ? JSON.parse(stored) : []);
+    } catch {
+      setHistory([]);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    localStorage.setItem(storageKey, JSON.stringify(history));
+  }, [history, storageKey]);
 
   const addHistoryItem = (item: Omit<PromptHistoryItem, "id" | "timestamp">) => {
+    if (!storageKey) return;
     const newItem: PromptHistoryItem = {
       ...item,
       id: Math.random().toString(36).substring(7),
@@ -31,7 +41,11 @@ export function usePromptHistory() {
     setHistory((prev) => [newItem, ...prev].slice(0, 50));
   };
 
+  const deleteHistoryItem = (id: string) => {
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const clearHistory = () => setHistory([]);
 
-  return { history, addHistoryItem, clearHistory };
+  return { history, addHistoryItem, deleteHistoryItem, clearHistory };
 }

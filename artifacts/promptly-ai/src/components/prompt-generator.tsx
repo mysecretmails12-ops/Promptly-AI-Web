@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Sparkles, X, Copy, ChevronDown,
-  Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw, Settings
+  Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw, Settings,
+  Lock, Trash2, ChevronUp, LogIn
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -167,7 +168,8 @@ export function PromptGenerator() {
     return () => { if (typingTimerRef.current) clearTimeout(typingTimerRef.current); };
   }, [generatedPrompt]);
 
-  const { history, addHistoryItem } = usePromptHistory();
+  const { history, addHistoryItem, deleteHistoryItem } = usePromptHistory(user?.uid);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { isListening, toggle: toggleMic } = useSpeechRecognition({
@@ -201,8 +203,8 @@ export function PromptGenerator() {
 
   const generatePrompt = async () => {
     if (isGenerating || cooldown > 0 || quotaExceeded) return;
-    // Require sign-in before generating
-    if (!user) {
+    // Video prompts and image uploads require login; plain text photo prompts are free
+    if (!user && (activeTab === "video" || uploadedImages.length > 0)) {
       setSignInModalOpen(true);
       return;
     }
@@ -335,8 +337,12 @@ export function PromptGenerator() {
       {/* Main Content */}
       <div className="bg-card rounded-2xl border border-border shadow-xl overflow-hidden backdrop-blur-xl">
         <Tabs
-          defaultValue="photo"
+          value={activeTab}
           onValueChange={(v) => {
+            if (v === "video" && !user) {
+              setSignInModalOpen(true);
+              return;
+            }
             setActiveTab(v as "photo" | "video");
             setSelectedStyles([]);
             setSelectedMoods([]);
@@ -350,7 +356,7 @@ export function PromptGenerator() {
                 Photo Prompts
               </TabsTrigger>
               <TabsTrigger value="video" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all duration-300">
-                <Video className="w-4 h-4 mr-2" />
+                {!user ? <Lock className="w-3.5 h-3.5 mr-2 text-slate-400" /> : <Video className="w-4 h-4 mr-2" />}
                 Video Prompts
               </TabsTrigger>
             </TabsList>
@@ -363,10 +369,19 @@ export function PromptGenerator() {
 
               {/* Always-visible upload zone */}
               <div
-                className="w-full border-2 border-dashed border-border/60 rounded-xl p-5 flex items-center justify-center hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer group"
-                onClick={() => fileInputRef.current?.click()}
+                className="relative w-full border-2 border-dashed border-border/60 rounded-xl p-5 flex items-center justify-center hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer group overflow-hidden"
+                onClick={() => {
+                  if (!user) { setSignInModalOpen(true); return; }
+                  fileInputRef.current?.click();
+                }}
                 data-testid="upload-zone"
               >
+                {!user && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/50 rounded-xl z-10 backdrop-blur-[2px]">
+                    <Lock className="w-4 h-4 text-cyan-400" />
+                    <span className="text-xs text-slate-300 font-medium">Sign in to upload images</span>
+                  </div>
+                )}
                 <div className="p-3 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors group-hover:scale-110 transform duration-200">
                   <Upload className="w-5 h-5 text-primary" />
                 </div>
@@ -619,39 +634,107 @@ export function PromptGenerator() {
         </Tabs>
       </div>
 
-      {/* History Section */}
-      {history.length > 0 && (
+      {/* History Section — logged-in users only */}
+      {user && history.length > 0 && (
         <Collapsible className="bg-card rounded-xl border border-border overflow-hidden backdrop-blur-sm">
           <CollapsibleTrigger className="flex items-center justify-between w-full p-4 hover:bg-white/5 transition-colors">
             <span className="flex items-center text-muted-foreground hover:text-foreground transition-colors text-sm">
-              <Clock className="w-4 h-4 mr-2" /> Recent Prompts
+              <Clock className="w-4 h-4 mr-2" />
+              Prompt History
+              <Badge variant="secondary" className="ml-2 text-[10px] px-1.5 py-0">{history.length}</Badge>
             </span>
             <ChevronDown className="w-4 h-4 text-muted-foreground transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
           </CollapsibleTrigger>
-          <CollapsibleContent className="p-4 pt-0 space-y-3 bg-black/20">
-            {history.map((item, i) => (
-              <div
-                key={item.id}
-                className="p-3 bg-background rounded-lg border border-border/50 text-sm hover:border-primary/50 transition-colors group flex justify-between gap-4 animate-in fade-in slide-in-from-top-2"
-                style={{ animationDelay: `${i * 50}ms` }}
-              >
-                <div className="truncate flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                      {item.type === "photo" ? <ImageIcon className="w-3 h-3 mr-1 inline" /> : <Video className="w-3 h-3 mr-1 inline" />}
-                      {item.type}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground truncate">{item.originalPrompt || "Image Reference"}</span>
+          <CollapsibleContent className="bg-black/20">
+            <div className="p-3 space-y-2 max-h-[420px] overflow-y-auto">
+              {history.map((item, i) => {
+                const isExpanded = expandedHistoryId === item.id;
+                const timeStr = new Date(item.timestamp).toLocaleString(undefined, {
+                  month: "short", day: "numeric",
+                  hour: "2-digit", minute: "2-digit",
+                });
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-background rounded-xl border border-border/50 hover:border-primary/30 transition-colors animate-in fade-in slide-in-from-top-2 overflow-hidden"
+                    style={{ animationDelay: `${i * 40}ms` }}
+                  >
+                    {/* Header row */}
+                    <div
+                      className="flex items-center gap-2 px-3 pt-3 pb-2 cursor-pointer"
+                      onClick={() => setExpandedHistoryId(isExpanded ? null : item.id)}
+                    >
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px] px-1.5 py-0 shrink-0 flex items-center gap-1"
+                      >
+                        {item.type === "photo"
+                          ? <ImageIcon className="w-3 h-3" />
+                          : <Video className="w-3 h-3" />}
+                        {item.type}
+                      </Badge>
+                      <span className="flex-1 text-xs text-muted-foreground truncate">
+                        {item.originalPrompt || "Image Reference"}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground/60 shrink-0">{timeStr}</span>
+                      {isExpanded
+                        ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+                    </div>
+
+                    {/* Preview (collapsed) */}
+                    {!isExpanded && (
+                      <p
+                        className="px-3 pb-3 text-xs text-foreground/80 line-clamp-2 cursor-pointer"
+                        onClick={() => setExpandedHistoryId(item.id)}
+                      >
+                        {item.enhancedPrompt}
+                      </p>
+                    )}
+
+                    {/* Expanded full prompt + actions */}
+                    {isExpanded && (
+                      <div className="px-3 pb-3 space-y-3">
+                        <p className="text-xs text-foreground leading-relaxed bg-black/20 rounded-lg p-3 border border-border/40">
+                          {item.enhancedPrompt}
+                        </p>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => deleteHistoryItem(item.id)}
+                            className="flex items-center gap-1.5 text-xs text-red-400/70 hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete
+                          </button>
+                          <button
+                            onClick={() => copyHistoryItem(item.enhancedPrompt)}
+                            className="flex items-center gap-1.5 text-xs text-primary/80 hover:text-primary px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
+                            title="Copy"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-foreground truncate font-medium text-xs">{item.enhancedPrompt}</p>
-                </div>
-                <Button variant="ghost" size="icon" onClick={() => copyHistoryItem(item.enhancedPrompt)} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8" data-testid={`copy-history-${i}`}>
-                  <Copy className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            ))}
+                );
+              })}
+            </div>
           </CollapsibleContent>
         </Collapsible>
+      )}
+
+      {/* Prompt history teaser for guests */}
+      {!user && (
+        <button
+          onClick={() => setSignInModalOpen(true)}
+          className="w-full flex items-center justify-center gap-2 p-3.5 rounded-xl border border-border/50 bg-card/50 text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-primary/5 transition-all text-sm"
+        >
+          <LogIn className="w-4 h-4" />
+          Sign in to save your prompt history
+        </button>
       )}
     </div>
   );
