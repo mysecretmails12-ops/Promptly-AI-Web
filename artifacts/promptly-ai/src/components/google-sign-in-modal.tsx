@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { signInWithGoogle } from "@/lib/firebase";
+import promptlyLogo from "@assets/1776355107023_1776360976928.jpg";
 
 interface GoogleSignInModalProps {
   open: boolean;
@@ -47,31 +48,19 @@ export function GoogleSignInModal({ open, onOpenChange, onSuccess }: GoogleSignI
           />
 
           <div className="px-8 py-8 flex flex-col items-center text-center space-y-6">
-            {/* Icon */}
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center"
+            {/* Logo */}
+            <img
+              src={promptlyLogo}
+              alt="Promptly.AI"
               style={{
-                background: "linear-gradient(135deg, rgba(0,200,255,0.15), rgba(59,130,246,0.1))",
-                border: "1px solid rgba(0,200,255,0.25)",
-                boxShadow: "0 0 20px rgba(0,200,255,0.2)",
+                width: 88,
+                height: 88,
+                objectFit: "cover",
+                borderRadius: "50%",
+                display: "block",
+                boxShadow: "0 0 24px rgba(0,150,255,0.35)",
               }}
-            >
-              <svg width="32" height="32" viewBox="0 0 100 60" fill="none">
-                <path d="M3 30 C20 5, 80 5, 97 30 C80 55, 20 55, 3 30 Z" stroke="url(#mg)" strokeWidth="3" fill="rgba(0,10,30,0.8)" />
-                <circle cx="50" cy="30" r="10" fill="url(#mg2)" />
-                <circle cx="50" cy="30" r="4" fill="white" opacity="0.9" />
-                <defs>
-                  <linearGradient id="mg" x1="0" y1="0" x2="100" y2="60" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#00c8ff" />
-                    <stop offset="100%" stopColor="#3b82f6" />
-                  </linearGradient>
-                  <linearGradient id="mg2" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#60a5fa" />
-                    <stop offset="100%" stopColor="#2563eb" />
-                  </linearGradient>
-                </defs>
-              </svg>
-            </div>
+            />
 
             {/* Text */}
             <div className="space-y-2">
@@ -79,7 +68,7 @@ export function GoogleSignInModal({ open, onOpenChange, onSuccess }: GoogleSignI
                 Sign in to Generate
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed max-w-[240px]">
-                Create your free account to unlock AI prompt generation with Promptly.AI
+                Create your account to unlock the full potential of Promptly.AI.
               </p>
             </div>
 
