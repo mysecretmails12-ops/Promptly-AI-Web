@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import fs from "fs";
 import path from "path";
 
@@ -6,6 +6,7 @@ const router: IRouter = Router();
 
 const KEYS_FILE = path.join("/tmp", "promptly_api_keys.json");
 const CONFIG_FILE = path.join("/tmp", "promptly_admin_config.json");
+const ADMIN_EMAIL = "invisibilmails@gmail.com";
 
 export const MAX_KEYS = 10;
 
@@ -48,7 +49,42 @@ function maskKey(key: string): string {
   return key.slice(0, 4) + "••••••••" + key.slice(-4);
 }
 
-router.get("/admin/keys", (_req, res) => {
+async function verifyAdminToken(authHeader: string | undefined): Promise<boolean> {
+  if (!authHeader?.startsWith("Bearer ")) return false;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return false;
+
+  const firebaseApiKey = process.env.VITE_FIREBASE_API_KEY;
+  if (!firebaseApiKey) return false;
+
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseApiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      }
+    );
+    if (!res.ok) return false;
+    const data = await res.json() as { users?: Array<{ email?: string; emailVerified?: boolean }> };
+    const user = data.users?.[0];
+    return user?.email === ADMIN_EMAIL && user?.emailVerified === true;
+  } catch {
+    return false;
+  }
+}
+
+async function adminGuard(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const ok = await verifyAdminToken(req.headers.authorization);
+  if (!ok) {
+    res.status(403).json({ error: "Forbidden: admin access only." });
+    return;
+  }
+  next();
+}
+
+router.get("/admin/keys", adminGuard, (_req, res) => {
   const store = loadKeys();
   res.json({
     count: store.keys.length,
@@ -57,22 +93,26 @@ router.get("/admin/keys", (_req, res) => {
   });
 });
 
-router.post("/admin/keys", (req, res) => {
+router.post("/admin/keys", adminGuard, (req, res) => {
   const { keys } = req.body as { keys: string[] };
   if (!Array.isArray(keys) || keys.length > MAX_KEYS) {
     res.status(400).json({ error: "Invalid keys array (max 10)" });
     return;
   }
-  const filtered = keys.map(k => (typeof k === "string" ? k.trim() : ""));
+  const existing = loadKeys();
+  const filtered = keys.map((k, i) => {
+    if (k === "__KEEP__") return existing.keys[i] ?? "";
+    return typeof k === "string" ? k.trim() : "";
+  });
   saveKeys({ keys: filtered, activeIndex: 0 });
   res.json({ success: true, count: filtered.filter(Boolean).length });
 });
 
-router.get("/admin/config", (_req, res) => {
+router.get("/admin/config", adminGuard, (_req, res) => {
   res.json(loadConfig());
 });
 
-router.post("/admin/config", (req, res) => {
+router.post("/admin/config", adminGuard, (req, res) => {
   const { model, creativeIntensity } = req.body as Partial<AdminConfig>;
   const current = loadConfig();
   const updated: AdminConfig = {

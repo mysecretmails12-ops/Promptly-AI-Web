@@ -10,6 +10,14 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { auth } from "@/lib/firebase";
+
+async function getAdminHeaders(): Promise<Record<string, string>> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in");
+  const token = await user.getIdToken();
+  return { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
+}
 
 const MODELS = [
   { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", badge: "Fast" },
@@ -41,7 +49,8 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
 
   const fetchKeys = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/keys");
+      const headers = await getAdminHeaders();
+      const res = await fetch("/api/admin/keys", { headers });
       if (!res.ok) return;
       const data = await res.json();
       setKeySlots(data.keys);
@@ -53,7 +62,8 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
 
   const fetchConfig = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/config");
+      const headers = await getAdminHeaders();
+      const res = await fetch("/api/admin/config", { headers });
       if (!res.ok) return;
       const data = await res.json();
       setSelectedModel(data.model ?? "gemini-2.5-flash");
@@ -76,9 +86,10 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
         const existing = keySlots.find(s => s.index === i);
         return existing?.hasValue ? "__KEEP__" : "";
       });
+      const headers = await getAdminHeaders();
       const res = await fetch("/api/admin/keys", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ keys: payload }),
       });
       if (!res.ok) throw new Error("Failed to save");
@@ -94,9 +105,10 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
   const handleSaveConfig = async () => {
     setSavingConfig(true);
     try {
+      const headers = await getAdminHeaders();
       const res = await fetch("/api/admin/config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ model: selectedModel, creativeIntensity: intensity }),
       });
       if (!res.ok) throw new Error("Failed");
