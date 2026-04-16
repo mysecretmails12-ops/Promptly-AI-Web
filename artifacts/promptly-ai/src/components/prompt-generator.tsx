@@ -312,6 +312,19 @@ export function PromptGenerator() {
   const examples = activeTab === "photo" ? PHOTO_EXAMPLES : VIDEO_EXAMPLES;
 
   return (
+    <>
+    <style>{`
+      @keyframes crystalPulse {
+        0%, 100% { filter: drop-shadow(0 0 4px rgba(168,85,247,0.5)) drop-shadow(0 0 8px rgba(99,102,241,0.3)); transform: scale(1); }
+        50%       { filter: drop-shadow(0 0 10px rgba(168,85,247,0.9)) drop-shadow(0 0 18px rgba(99,102,241,0.6)); transform: scale(1.12); }
+      }
+      @keyframes crystalSpin {
+        from { transform: rotate(0deg) scale(1.15); }
+        to   { transform: rotate(360deg) scale(1.15); }
+      }
+      .crystal-idle { animation: crystalPulse 1.8s ease-in-out infinite; display: inline-block; }
+      .crystal-spin { animation: crystalSpin 0.6s linear infinite; display: inline-block; }
+    `}</style>
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Header */}
@@ -499,6 +512,18 @@ export function PromptGenerator() {
 
                 {/* Mic + Send buttons bottom-right */}
                 <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2">
+                  {/* 🔮 Magic Enhance */}
+                  <button
+                    onClick={generatePrompt}
+                    disabled={isGenerating || cooldown > 0 || quotaExceeded}
+                    className="p-1.5 rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                    title="Magic Enhance — expand your idea into a detailed AI prompt"
+                    data-testid="magic-enhance-btn"
+                  >
+                    <span className={isGenerating ? "crystal-spin" : "crystal-idle"} style={{ fontSize: 18, lineHeight: 1 }}>
+                      🔮
+                    </span>
+                  </button>
                   <button
                     onClick={toggleMic}
                     className={cn(
@@ -796,5 +821,6 @@ export function PromptGenerator() {
         </button>
       )}
     </div>
+    </>
   );
 }
