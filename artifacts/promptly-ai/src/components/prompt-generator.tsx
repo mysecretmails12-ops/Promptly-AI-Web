@@ -26,6 +26,15 @@ const PHOTO_MOODS = ["Dramatic", "Peaceful", "Energetic", "Mysterious", "Nostalg
 const VIDEO_STYLES = ["Drone Shot", "Tracking Shot", "Slow Motion", "Time-lapse", "Handheld", "CGI", "Stop Motion"];
 const VIDEO_MOODS = ["Action-packed", "Suspenseful", "Romantic", "Epic", "Documentary", "Vlog", "Surreal"];
 
+const SIZE_OPTIONS = ["Portrait", "Landscape", "Square"] as const;
+type SizeOption = typeof SIZE_OPTIONS[number];
+
+const SIZE_SUFFIXES: Record<SizeOption, string> = {
+  Portrait:  "--ar 9:16, full body shot, head-to-toe view, vertical orientation",
+  Landscape: "--ar 16:9, wide-angle cinematic shot, panoramic view",
+  Square:    "--ar 1:1, centered composition, high resolution square",
+};
+
 const PHOTO_EXAMPLES = [
   "A cinematic sunset over Tokyo, neon lights reflecting in puddles...",
   "A dreamy portrait with soft bokeh in a field of glowing flowers...",
@@ -80,6 +89,7 @@ export function PromptGenerator() {
   const [prompt, setPrompt] = useState("");
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
+  const [selectedSize, setSelectedSize] = useState<SizeOption | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [displayedText, setDisplayedText] = useState("");
@@ -248,8 +258,11 @@ export function PromptGenerator() {
         moods: selectedMoods,
       });
 
-      setGeneratedPrompt(enhanced);
-      addHistoryItem({ originalPrompt: prompt, enhancedPrompt: enhanced, type: activeTab });
+      const withSize = selectedSize
+        ? `${enhanced}, ${SIZE_SUFFIXES[selectedSize]}`
+        : enhanced;
+      setGeneratedPrompt(withSize);
+      addHistoryItem({ originalPrompt: prompt, enhancedPrompt: withSize, type: activeTab });
     } catch (err) {
       if (err instanceof QuotaExceededError) {
         setQuotaExceeded(true);
@@ -368,6 +381,7 @@ export function PromptGenerator() {
             setActiveTab(v as "photo" | "video");
             setSelectedStyles([]);
             setSelectedMoods([]);
+            setSelectedSize(null);
           }}
           className="w-full"
         >
@@ -537,6 +551,24 @@ export function PromptGenerator() {
 
             {/* Style + Mood */}
             <div className="space-y-4">
+              <div>
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Size</h3>
+                <div className="flex flex-wrap gap-2">
+                  {SIZE_OPTIONS.map(size => (
+                    <Badge
+                      key={size}
+                      variant={selectedSize === size ? "default" : "outline"}
+                      className={cn(
+                        "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
+                        selectedSize === size && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
+                      )}
+                      onClick={() => setSelectedSize(prev => prev === size ? null : size)}
+                    >
+                      {size}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
               <div>
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Style</h3>
                 <div className="flex flex-wrap gap-2">
