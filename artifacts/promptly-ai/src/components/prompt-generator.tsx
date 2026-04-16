@@ -68,6 +68,13 @@ const OUTPUT_PLACEHOLDERS = [
   "Your AI-crafted vision will appear here...",
 ];
 
+const LOADING_MESSAGES = [
+  "Thinking about your vision...",
+  "Crafting the perfect prompt...",
+  "Adding creative details...",
+  "Finalizing your prompt...",
+];
+
 export function PromptGenerator() {
   const [activeTab, setActiveTab] = useState<"photo" | "video">("photo");
   const [prompt, setPrompt] = useState("");
@@ -79,6 +86,8 @@ export function PromptGenerator() {
   const [isTyping, setIsTyping] = useState(false);
   const [outputPlaceholderIdx, setOutputPlaceholderIdx] = useState(0);
   const [outputPlaceholderVisible, setOutputPlaceholderVisible] = useState(true);
+  const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
+  const [loadingMsgVisible, setLoadingMsgVisible] = useState(true);
   const [copied, setCopied] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
@@ -136,6 +145,19 @@ export function PromptGenerator() {
     }, 3200);
     return () => clearInterval(interval);
   }, [generatedPrompt, isGenerating]);
+
+  // Cycle loading status messages every 1.5s while generating
+  useEffect(() => {
+    if (!isGenerating) { setLoadingMsgIdx(0); setLoadingMsgVisible(true); return; }
+    const interval = setInterval(() => {
+      setLoadingMsgVisible(false);
+      setTimeout(() => {
+        setLoadingMsgIdx(i => (i + 1) % LOADING_MESSAGES.length);
+        setLoadingMsgVisible(true);
+      }, 300);
+    }, 1500);
+    return () => clearInterval(interval);
+  }, [isGenerating]);
 
   // Typing animation when a new prompt arrives
   useEffect(() => {
@@ -578,7 +600,12 @@ export function PromptGenerator() {
                   {isGenerating ? (
                     <div className="flex items-center gap-3 text-muted-foreground">
                       <Sparkles className="w-4 h-4 animate-spin text-primary shrink-0" />
-                      <span className="text-sm animate-pulse">Crafting your AI vision with Gemini...</span>
+                      <span
+                        className="text-sm text-muted-foreground/80 italic transition-opacity duration-300"
+                        style={{ opacity: loadingMsgVisible ? 1 : 0 }}
+                      >
+                        {LOADING_MESSAGES[loadingMsgIdx]}
+                      </span>
                     </div>
                   ) : generatedPrompt ? (
                     <p className="text-sm leading-relaxed text-foreground font-medium selection:bg-primary/30 selection:text-white" data-testid="generated-prompt-text">
