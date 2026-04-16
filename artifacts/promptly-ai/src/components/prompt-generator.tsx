@@ -20,7 +20,7 @@ import { SettingsPanel } from "./settings-panel";
 import { MasterControlPanel } from "./master-control";
 import { GoogleSignInModal } from "./google-sign-in-modal";
 import { useAuth } from "@/hooks/use-auth";
-import { signOutUser } from "@/lib/firebase";
+import { signOutUser, deleteCurrentUser } from "@/lib/firebase";
 
 const PHOTO_STYLES = ["Cinematic", "Realistic", "Abstract", "Anime", "Polaroid", "35mm", "Macro", "Digital Art"];
 const PHOTO_MOODS = ["Dramatic", "Peaceful", "Energetic", "Mysterious", "Nostalgic", "Cyberpunk", "Ethereal"];
@@ -89,7 +89,7 @@ export function PromptGenerator() {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Auth
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isAdmin } = useAuth();
   const [signInModalOpen, setSignInModalOpen] = useState(false);
 
   // Settings & Admin state
@@ -363,6 +363,11 @@ export function PromptGenerator() {
         versionTapCount={versionTapCount}
         isDark={isDark}
         onThemeToggle={handleThemeToggle}
+        isAdmin={isAdmin}
+        onMasterControl={() => { setSettingsOpen(false); setTimeout(() => setMasterControlOpen(true), 200); }}
+        user={user}
+        onLogout={async () => { setSettingsOpen(false); await signOutUser(); }}
+        onDeleteAccount={async () => { setSettingsOpen(false); await deleteCurrentUser(); }}
       />
 
       {/* Master Control Panel */}
@@ -391,8 +396,8 @@ export function PromptGenerator() {
           }}
         >
           <button
-            onClick={() => signOutUser()}
-            title={`Signed in as ${user.displayName ?? user.email}\nClick to sign out`}
+            onClick={() => setSettingsOpen(true)}
+            title={`Signed in as ${user.displayName ?? user.email}`}
             style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }}
           >
             {user.photoURL ? (

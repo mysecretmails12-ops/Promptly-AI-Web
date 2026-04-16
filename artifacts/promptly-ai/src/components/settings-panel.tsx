@@ -4,9 +4,11 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import {
   Moon, Sun, Vibrate, Shield, FileText,
-  Bug, Mail, Info, ChevronRight, Terminal
+  Bug, Mail, Info, ChevronRight, Terminal,
+  LogOut, Trash2, User as UserIcon, AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { User } from "@/lib/firebase";
 
 interface SettingsPanelProps {
   open: boolean;
@@ -17,6 +19,9 @@ interface SettingsPanelProps {
   onThemeToggle: (dark: boolean) => void;
   isAdmin?: boolean;
   onMasterControl?: () => void;
+  user?: User | null;
+  onLogout?: () => void;
+  onDeleteAccount?: () => void;
 }
 
 export function SettingsPanel({
@@ -27,17 +32,26 @@ export function SettingsPanel({
   onThemeToggle,
   isAdmin = false,
   onMasterControl,
+  user,
+  onLogout,
+  onDeleteAccount,
 }: SettingsPanelProps) {
   const [haptic, setHaptic] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleClose = () => {
+    setConfirmDelete(false);
+    onOpenChange(false);
+  };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose(); else onOpenChange(true); }}>
       <SheetContent
         side="right"
         className="w-full max-w-sm bg-[#090e1a] border-l border-[#1a2a4a] text-white overflow-y-auto p-0"
       >
         <SheetHeader className="px-5 pt-6 pb-4 border-b border-[#1a2a4a]">
-          <SheetTitle className="text-white text-lg font-bold tracking-wide flex items-center gap-2">
+          <SheetTitle className="text-white text-lg font-bold tracking-wide">
             <span
               className="text-transparent bg-clip-text"
               style={{ backgroundImage: "linear-gradient(90deg,#00c8ff,#3b82f6)" }}
@@ -49,6 +63,116 @@ export function SettingsPanel({
         </SheetHeader>
 
         <div className="px-5 py-4 space-y-6">
+
+          {/* User Profile Card */}
+          {user && (
+            <div className="rounded-xl border border-[#1a2a4a] bg-[#0d1528] p-4 flex items-center gap-4">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName ?? "User"}
+                  className="w-14 h-14 rounded-full object-cover shrink-0"
+                  style={{
+                    border: "2px solid rgba(0,200,255,0.5)",
+                    boxShadow: "0 0 12px rgba(0,200,255,0.3)",
+                  }}
+                />
+              ) : (
+                <div
+                  className="w-14 h-14 rounded-full shrink-0 flex items-center justify-center text-xl font-bold text-white"
+                  style={{
+                    background: "linear-gradient(135deg,#00c8ff,#3b82f6)",
+                    border: "2px solid rgba(0,200,255,0.5)",
+                    boxShadow: "0 0 12px rgba(0,200,255,0.3)",
+                  }}
+                >
+                  {(user.displayName ?? user.email ?? "U")[0].toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                {user.displayName && (
+                  <p className="text-sm font-semibold text-white truncate">{user.displayName}</p>
+                )}
+                <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                {isAdmin && (
+                  <span
+                    className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider"
+                    style={{
+                      background: "linear-gradient(90deg,rgba(0,200,255,0.15),rgba(59,130,246,0.15))",
+                      border: "1px solid rgba(0,200,255,0.3)",
+                      color: "#00c8ff",
+                    }}
+                  >
+                    ADMIN
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Account Section */}
+          {user && (
+            <>
+              <Section label="Account">
+                {isAdmin && onMasterControl && (
+                  <SettingRow
+                    icon={<Terminal className="w-4 h-4 text-cyan-400" />}
+                    label="Master Control"
+                    sublabel="Admin panel"
+                    right={<ChevronRight className="w-4 h-4 text-slate-500" />}
+                    onClick={() => { onOpenChange(false); setTimeout(() => onMasterControl(), 200); }}
+                  />
+                )}
+                <SettingRow
+                  icon={<LogOut className="w-4 h-4 text-orange-400" />}
+                  label="Log Out"
+                  sublabel="Sign out of your account"
+                  right={<ChevronRight className="w-4 h-4 text-slate-500" />}
+                  onClick={onLogout}
+                />
+                <div>
+                  {!confirmDelete ? (
+                    <SettingRow
+                      icon={<Trash2 className="w-4 h-4 text-red-500" />}
+                      label="Delete Account"
+                      sublabel="Permanently remove your account"
+                      right={<ChevronRight className="w-4 h-4 text-slate-500" />}
+                      onClick={() => setConfirmDelete(true)}
+                      danger
+                    />
+                  ) : (
+                    <div className="px-4 py-4 bg-red-950/30 border-t border-red-900/40">
+                      <div className="flex items-start gap-3 mb-4">
+                        <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-semibold text-red-300">Delete your account?</p>
+                          <p className="text-xs text-red-400/80 mt-0.5 leading-relaxed">
+                            This action is permanent and cannot be undone. All your data will be erased.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          className="flex-1 py-2 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 active:bg-white/15 transition-colors"
+                          onClick={() => setConfirmDelete(false)}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          className="flex-1 py-2 rounded-lg text-xs font-bold text-white transition-colors"
+                          style={{ background: "linear-gradient(90deg,#dc2626,#b91c1c)" }}
+                          onClick={() => { setConfirmDelete(false); onDeleteAccount?.(); }}
+                        >
+                          Yes, Delete
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </Section>
+              <Separator className="bg-[#1a2a4a]" />
+            </>
+          )}
 
           {/* Preferences */}
           <Section label="Preferences">
@@ -150,12 +274,14 @@ function SettingRow({
   sublabel,
   right,
   onClick,
+  danger = false,
 }: {
   icon: React.ReactNode;
   label: string;
   sublabel?: string;
   right?: React.ReactNode;
   onClick?: () => void;
+  danger?: boolean;
 }) {
   return (
     <div
@@ -169,7 +295,7 @@ function SettingRow({
         {icon}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-white">{label}</p>
+        <p className={cn("text-sm font-medium", danger ? "text-red-400" : "text-white")}>{label}</p>
         {sublabel && <p className="text-xs text-slate-500 truncate">{sublabel}</p>}
       </div>
       {right && <div className="shrink-0">{right}</div>}

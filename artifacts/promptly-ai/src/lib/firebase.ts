@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
+  deleteUser,
   onAuthStateChanged,
   type User,
 } from "firebase/auth";
@@ -30,6 +31,11 @@ export async function signInWithGoogle(): Promise<User> {
 
 export async function signOutUser(): Promise<void> {
   await signOut(auth);
+}
+
+export async function deleteCurrentUser(): Promise<void> {
+  const user = auth.currentUser;
+  if (user) await deleteUser(user);
 }
 
 export { onAuthStateChanged, type User };
