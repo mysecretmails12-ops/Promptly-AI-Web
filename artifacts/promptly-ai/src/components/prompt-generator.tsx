@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { usePromptHistory } from "@/hooks/use-prompt-history";
 import { TypewriterPlaceholder } from "./typewriter-placeholder";
 import { AnimatedTagline } from "./animated-tagline";
+import { LiveCounter } from "./live-counter";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
@@ -353,6 +354,7 @@ export function PromptGenerator() {
           </h1>
         </div>
         <AnimatedTagline />
+        <LiveCounter />
       </header>
 
       {/* Settings Panel */}
