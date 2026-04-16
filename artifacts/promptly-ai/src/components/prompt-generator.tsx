@@ -1,8 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { createRoot } from "react-dom/client";
 import {
   Sparkles, X, Copy, ChevronDown,
-  Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw
+  Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw, Settings
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,7 +14,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { cn } from "@/lib/utils";
 import logoPath from "@assets/logo.png";
-import { CyberneticEyeIcon } from "./cybernetic-eye-icon";
 import { SettingsPanel } from "./settings-panel";
 import { MasterControlPanel } from "./master-control";
 import { GoogleSignInModal } from "./google-sign-in-modal";
@@ -116,59 +114,6 @@ export function PromptGenerator() {
   const handleThemeToggle = useCallback((dark: boolean) => {
     setIsDark(dark);
     document.documentElement.classList.toggle("dark", dark);
-  }, []);
-
-  // Imperative DOM injection — completely outside React tree, immune to overflow/transform parents
-  const openSettingsRef = useRef(() => setSettingsOpen(true));
-  openSettingsRef.current = () => setSettingsOpen(true);
-
-  useEffect(() => {
-    // Inject CSS rule with !important directly into document head
-    const styleEl = document.createElement("style");
-    styleEl.id = "promptly-eye-btn-style";
-    styleEl.textContent = `
-      #promptly-eye-btn {
-        position: fixed !important;
-        top: 20px !important;
-        right: 20px !important;
-        z-index: 2147483647 !important;
-        background: transparent !important;
-        border: none !important;
-        padding: 6px !important;
-        cursor: pointer !important;
-        border-radius: 10px !important;
-        line-height: 0 !important;
-        transform: translateZ(0) !important;
-        -webkit-transform: translateZ(0) !important;
-        will-change: transform !important;
-        touch-action: manipulation !important;
-      }
-    `;
-    document.head.appendChild(styleEl);
-
-    // Create the container and mount a separate React root into it
-    const container = document.createElement("div");
-    container.id = "promptly-eye-root";
-    document.body.appendChild(container);
-
-    const root = createRoot(container);
-    root.render(
-      <button
-        id="promptly-eye-btn"
-        aria-label="Open Settings"
-        onClick={() => openSettingsRef.current()}
-      >
-        <CyberneticEyeIcon size={34} />
-      </button>
-    );
-
-    return () => {
-      root.unmount();
-      document.body.removeChild(container);
-      const s = document.getElementById("promptly-eye-btn-style");
-      if (s) document.head.removeChild(s);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Cooldown countdown
@@ -333,7 +278,14 @@ export function PromptGenerator() {
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Header */}
-      <header className="flex flex-col items-center justify-center text-center space-y-3 mb-8">
+      <header className="relative flex flex-col items-center justify-center text-center space-y-3 mb-8">
+        <button
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Open Settings"
+          className="absolute top-0 right-0 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/8 active:bg-white/12 transition-all duration-200"
+        >
+          <Settings className="w-5 h-5" />
+        </button>
         <div className="flex items-center justify-center gap-3 mb-1">
           <img
             src={logoPath}
@@ -352,8 +304,6 @@ export function PromptGenerator() {
         </div>
         <AnimatedTagline />
       </header>
-
-      {/* Eye button + user avatar — mounted imperatively via useEffect above */}
 
       {/* Settings Panel */}
       <SettingsPanel
@@ -381,58 +331,6 @@ export function PromptGenerator() {
         open={signInModalOpen}
         onOpenChange={setSignInModalOpen}
       />
-
-      {/* User avatar — fixed top-right, left of settings eye */}
-      {user && (
-        <div
-          style={{
-            position: "fixed",
-            top: "14px",
-            right: "72px",
-            zIndex: 9998,
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-          }}
-        >
-          <button
-            onClick={() => setSettingsOpen(true)}
-            title={`Signed in as ${user.displayName ?? user.email}`}
-            style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }}
-          >
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={user.displayName ?? "User"}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: "50%",
-                  border: "2px solid rgba(0,200,255,0.6)",
-                  boxShadow: "0 0 10px rgba(0,200,255,0.4)",
-                  objectFit: "cover",
-                }}
-              />
-            ) : (
-              <div style={{
-                width: 34,
-                height: 34,
-                borderRadius: "50%",
-                background: "linear-gradient(135deg,#00c8ff,#3b82f6)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 14,
-                fontWeight: 700,
-                color: "white",
-                border: "2px solid rgba(0,200,255,0.5)",
-              }}>
-                {(user.displayName ?? user.email ?? "U")[0].toUpperCase()}
-              </div>
-            )}
-          </button>
-        </div>
-      )}
 
       {/* Main Content */}
       <div className="bg-card rounded-2xl border border-border shadow-xl overflow-hidden backdrop-blur-xl">
