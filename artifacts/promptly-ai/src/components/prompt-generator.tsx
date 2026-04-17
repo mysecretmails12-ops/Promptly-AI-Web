@@ -595,8 +595,8 @@ export function PromptGenerator() {
                   value={negativePrompt}
                   onChange={(e) => setNegativePrompt(e.target.value)}
                   rows={2}
-                  placeholder="E.g. blur, extra limbs, low quality..."
-                  className="w-full resize-none rounded-xl text-sm text-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/30 transition-all pr-8 py-2.5 px-3 placeholder:text-muted-foreground/35 placeholder:italic"
+                  placeholder="E.g. blur, extra limbs, low quality, distorted"
+                  className="w-full resize-none rounded-xl text-sm text-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/30 transition-all pr-8 py-2.5 px-3 placeholder:text-muted-foreground/25 placeholder:text-sm placeholder:not-italic"
                   style={{
                     background: "rgba(0,0,0,0.45)",
                     border: "1px solid rgba(255,255,255,0.07)",
