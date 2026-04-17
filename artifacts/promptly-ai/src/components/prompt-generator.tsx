@@ -91,6 +91,7 @@ export function PromptGenerator() {
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [selectedSize, setSelectedSize] = useState<SizeOption | null>(null);
+  const [negativePrompt, setNegativePrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [displayedText, setDisplayedText] = useState("");
@@ -264,8 +265,11 @@ export function PromptGenerator() {
       const withSize = selectedSize
         ? `${enhanced}, ${SIZE_SUFFIXES[selectedSize]}`
         : enhanced;
-      setGeneratedPrompt(withSize);
-      addHistoryItem({ originalPrompt: prompt, enhancedPrompt: withSize, type: activeTab });
+      const withNegative = negativePrompt.trim()
+        ? `${withSize} --no ${negativePrompt.trim()}`
+        : withSize;
+      setGeneratedPrompt(withNegative);
+      addHistoryItem({ originalPrompt: prompt, enhancedPrompt: withNegative, type: activeTab });
     } catch (err) {
       if (err instanceof QuotaExceededError) {
         setQuotaExceeded(true);
@@ -578,6 +582,36 @@ export function PromptGenerator() {
                   Listening... speak in any language
                 </p>
               )}
+            </div>
+
+            {/* Negative Prompt */}
+            <div className="space-y-1.5">
+              <h3 className="text-xs font-semibold text-muted-foreground/70 uppercase tracking-widest flex items-center gap-1.5">
+                <span>Avoid in Image</span>
+                <span>🚫</span>
+              </h3>
+              <div className="relative">
+                <textarea
+                  value={negativePrompt}
+                  onChange={(e) => setNegativePrompt(e.target.value)}
+                  rows={2}
+                  placeholder="E.g. blur, extra limbs, low quality..."
+                  className="w-full resize-none rounded-xl text-sm text-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/30 transition-all pr-8 py-2.5 px-3 placeholder:text-muted-foreground/35 placeholder:italic"
+                  style={{
+                    background: "rgba(0,0,0,0.45)",
+                    border: "1px solid rgba(255,255,255,0.07)",
+                  }}
+                />
+                {negativePrompt.length > 0 && (
+                  <button
+                    onClick={() => setNegativePrompt("")}
+                    className="absolute top-2 right-2 p-1 rounded-md text-muted-foreground/50 hover:text-muted-foreground hover:bg-white/8 transition-colors"
+                    title="Clear"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Style + Mood */}
