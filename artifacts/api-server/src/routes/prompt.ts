@@ -3,7 +3,7 @@ import { ai as defaultAi, createClient } from "@workspace/integrations-gemini-ai
 import { GeneratePromptBody, GeneratePromptResponse } from "@workspace/api-zod";
 import fs from "fs";
 import path from "path";
-import { loadKeys, saveKeys, loadConfig } from "./admin";
+import { loadKeys, saveKeys, loadConfig, loadGroqKeys, saveGroqKeys } from "./admin";
 
 const router: IRouter = Router();
 
@@ -104,6 +104,78 @@ async function generateWithRotation(
     }
   }
   throw lastError ?? new Error("All API keys exhausted");
+}
+
+// ── Groq generation (OpenAI-compatible endpoint) ─────────────────────────────
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+
+async function generateWithGroq(
+  model: string,
+  temperature: number,
+  systemInstruction: string,
+  userMessage: string,
+): Promise<string> {
+  const store = loadGroqKeys();
+  const validKeys = store.keys.filter(Boolean);
+
+  if (validKeys.length === 0) {
+    throw new Error("No Groq API keys configured. Please add a Groq key in the Master Control panel.");
+  }
+
+  const start = Math.min(store.activeIndex, validKeys.length - 1);
+  let lastError: Error | null = null;
+
+  for (let i = 0; i < validKeys.length; i++) {
+    const apiKey = validKeys[(start + i) % validKeys.length];
+    try {
+      const res = await fetch(GROQ_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: Math.max(0, Math.min(2, temperature)),
+          max_tokens: 1024,
+          messages: [
+            { role: "system", content: systemInstruction },
+            { role: "user", content: userMessage },
+          ],
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({})) as { error?: { message?: string } };
+        const msg = errBody?.error?.message ?? `HTTP ${res.status}`;
+        const isQuota = res.status === 429;
+        lastError = new Error(msg);
+        if (!isQuota) throw lastError;
+        // quota — try next key
+        continue;
+      }
+
+      const data = await res.json() as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = data.choices?.[0]?.message?.content?.trim() ?? "";
+      if (!text) throw new Error("Empty response from Groq");
+
+      // On success with a rotated key, update active index
+      if (i > 0) {
+        const newIndex = (start + i) % validKeys.length;
+        saveGroqKeys({ keys: store.keys, activeIndex: newIndex });
+      }
+      return text;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      const msg = lastError.message.toLowerCase();
+      const isQuota = msg.includes("429") || msg.includes("rate") || msg.includes("quota") || msg.includes("limit");
+      if (!isQuota) throw lastError;
+    }
+  }
+
+  throw lastError ?? new Error("All Groq API keys exhausted");
 }
 
 // ── System instruction ───────────────────────────────────────────────────────
@@ -238,42 +310,14 @@ router.post("/generate-prompt", async (req, res) => {
   }
 
   const config = loadConfig();
-  const model = config.model ?? "gemini-2.5-flash";
+  const rawModel = config.model ?? "gemini-2.5-flash";
   const temperature = Math.max(0, Math.min(2, (config.creativeIntensity ?? 50) / 50));
 
-  // Build multimodal content parts
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const parts: any[] = [];
-  for (const img of images) {
-    try { parts.push(dataUrlToPart(img)); } catch { /* skip malformed */ }
-  }
+  // Detect provider from model id prefix
+  const isGroq = rawModel.startsWith("groq:");
+  const model = isGroq ? rawModel.slice(5) : rawModel; // strip "groq:" prefix for actual API call
 
-  if (mode === "suggest") {
-    // Light call: analyze image → short idea for the prompt input box
-    const suggestPrompt = hasText
-      ? `Image(s) above + user hint: "${userInput}". Describe the core visual concept in 10–20 words.`
-      : "Describe the core visual concept of the image(s) above in 10–20 words.";
-    parts.push({ text: suggestPrompt });
-
-    try {
-      const suggestion = await generateWithRotation(
-        model,
-        0.7,
-        [{ role: "user", parts }],
-        SUGGEST_INSTRUCTION,
-      );
-      const result = GeneratePromptResponse.parse({ prompt: suggestion });
-      res.set("X-Quota-Remaining", String(quota.remaining));
-      res.json(result);
-    } catch (err: unknown) {
-      req.log.error({ err }, "Gemini suggest failed");
-      const message = err instanceof Error ? err.message : "Unknown error";
-      res.status(500).json({ error: `Suggestion failed: ${message}` });
-    }
-    return;
-  }
-
-  // ── generate mode (default) ───────────────────────────────────────────────
+  // Build the shared user message string (used by both Gemini text path and Groq)
   let contextNote = "";
   if (hasImages && hasText && type === "video") {
     contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s). Deeply analyze the image(s) — subject, lighting, color, mood, environment, composition — and COMBINE that visual intelligence with the user's text idea. Since this is a VIDEO PROMPT, you MUST translate the still image into motion: describe specific camera movements (cinematic pan, dolly push-in, orbital crane, FPV dive), motion effects (slow-motion particles, hyperlapse, volumetric fog drift, parallax layers), and how elements in the scene would animate or move.`;
@@ -299,21 +343,69 @@ TASK: Transform the raw idea above into a world-class, production-level ${type} 
 
 Generate now:`;
 
-  parts.push({ text: userMessage });
+  // ── suggest mode ──────────────────────────────────────────────────────────
+  if (mode === "suggest") {
+    const suggestPrompt = hasText
+      ? `Image(s) context + user hint: "${userInput}". Describe the core visual concept in 10–20 words.`
+      : "Describe the core visual concept of the image(s) in 10–20 words.";
 
+    try {
+      let suggestion: string;
+      if (isGroq) {
+        // Groq: text-only — if images present, include a note but can't process them
+        const groqSuggestMsg = hasImages
+          ? `${suggestPrompt} (Note: reference image(s) uploaded — describe a plausible concept based on the user hint or suggest a vivid creative idea.)`
+          : suggestPrompt;
+        suggestion = await generateWithGroq(model, 0.7, SUGGEST_INSTRUCTION, groqSuggestMsg);
+      } else {
+        const parts: unknown[] = [];
+        for (const img of images) {
+          try { parts.push(dataUrlToPart(img)); } catch { /* skip malformed */ }
+        }
+        parts.push({ text: suggestPrompt });
+        suggestion = await generateWithRotation(
+          model, 0.7,
+          [{ role: "user", parts }],
+          SUGGEST_INSTRUCTION,
+        );
+      }
+      const result = GeneratePromptResponse.parse({ prompt: suggestion });
+      res.set("X-Quota-Remaining", String(quota.remaining));
+      res.json(result);
+    } catch (err: unknown) {
+      req.log.error({ err }, "Suggest failed");
+      const message = err instanceof Error ? err.message : "Unknown error";
+      res.status(500).json({ error: `Suggestion failed: ${message}` });
+    }
+    return;
+  }
+
+  // ── generate mode ─────────────────────────────────────────────────────────
   try {
-    const promptText = await generateWithRotation(
-      model,
-      temperature,
-      [{ role: "user", parts }],
-      SYSTEM_INSTRUCTION,
-    );
+    let promptText: string;
+
+    if (isGroq) {
+      // Groq: text-only model — images noted in context but not sent
+      promptText = await generateWithGroq(model, temperature, SYSTEM_INSTRUCTION, userMessage);
+    } else {
+      // Gemini: full multimodal — images as inlineData parts
+      const parts: unknown[] = [];
+      for (const img of images) {
+        try { parts.push(dataUrlToPart(img)); } catch { /* skip malformed */ }
+      }
+      parts.push({ text: userMessage });
+      promptText = await generateWithRotation(
+        model, temperature,
+        [{ role: "user", parts }],
+        SYSTEM_INSTRUCTION,
+      );
+    }
 
     const result = GeneratePromptResponse.parse({ prompt: promptText });
     res.set("X-Quota-Remaining", String(quota.remaining));
     res.json(result);
   } catch (err: unknown) {
-    req.log.error({ err }, "Gemini prompt generation failed");
+    req.log.error({ err }, "Prompt generation failed");
     const message = err instanceof Error ? err.message : "Unknown error";
     res.status(500).json({ error: `Generation failed: ${message}` });
   }

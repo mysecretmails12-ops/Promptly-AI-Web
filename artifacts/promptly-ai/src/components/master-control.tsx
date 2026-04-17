@@ -20,13 +20,15 @@ async function getAdminHeaders(): Promise<Record<string, string>> {
 }
 
 const MODELS = [
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", badge: "Fast" },
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", badge: "Best" },
-  { id: "gemini-1.5-flash", label: "Gemini 1.5 Flash", badge: "Stable" },
-  { id: "gemini-1.5-pro", label: "Gemini 1.5 Pro", badge: "Balanced" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", badge: "Fast", provider: "gemini" },
+  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", badge: "Best", provider: "gemini" },
+  { id: "gemini-1.5-flash", label: "Gemini 1.5 Flash", badge: "Stable", provider: "gemini" },
+  { id: "gemini-1.5-pro", label: "Gemini 1.5 Pro", badge: "Balanced", provider: "gemini" },
+  { id: "groq:llama3-8b-8192", label: "Llama 3 8B", badge: "Groq", provider: "groq" },
 ];
 
 const MAX_KEYS = 10;
+const MAX_GROQ_KEYS = 5;
 
 interface MasterControlProps {
   open: boolean;
@@ -41,6 +43,11 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
   const [keys, setKeys] = useState<string[]>(Array(MAX_KEYS).fill(""));
   const [keySlots, setKeySlots] = useState<KeySlot[]>([]);
   const [showKeys, setShowKeys] = useState<boolean[]>(Array(MAX_KEYS).fill(false));
+  const [groqKeys, setGroqKeys] = useState<string[]>(Array(MAX_GROQ_KEYS).fill(""));
+  const [groqKeySlots, setGroqKeySlots] = useState<KeySlot[]>([]);
+  const [showGroqKeys, setShowGroqKeys] = useState<boolean[]>(Array(MAX_GROQ_KEYS).fill(false));
+  const [groqActiveKeyIndex, setGroqActiveKeyIndex] = useState(0);
+  const [savingGroq, setSavingGroq] = useState(false);
   const [selectedModel, setSelectedModel] = useState("gemini-2.5-flash");
   const [intensity, setIntensity] = useState(50);
   const [activeKeyIndex, setActiveKeyIndex] = useState(0);
@@ -55,8 +62,19 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
       const data = await res.json();
       setKeySlots(data.keys);
       setActiveKeyIndex(data.activeIndex);
-      const blanks = Array(MAX_KEYS).fill("");
-      setKeys(blanks);
+      setKeys(Array(MAX_KEYS).fill(""));
+    } catch { /* ignore */ }
+  }, []);
+
+  const fetchGroqKeys = useCallback(async () => {
+    try {
+      const headers = await getAdminHeaders();
+      const res = await fetch("/api/admin/groq-keys", { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      setGroqKeySlots(data.keys);
+      setGroqActiveKeyIndex(data.activeIndex);
+      setGroqKeys(Array(MAX_GROQ_KEYS).fill(""));
     } catch { /* ignore */ }
   }, []);
 
@@ -74,9 +92,10 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
   useEffect(() => {
     if (open) {
       fetchKeys();
+      fetchGroqKeys();
       fetchConfig();
     }
-  }, [open, fetchKeys, fetchConfig]);
+  }, [open, fetchKeys, fetchGroqKeys, fetchConfig]);
 
   const handleSaveKeys = async () => {
     setSaving(true);
@@ -120,8 +139,40 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
     }
   };
 
+  const handleSaveGroqKeys = async () => {
+    setSavingGroq(true);
+    try {
+      const payload = groqKeys.map((k, i) => {
+        if (k.trim()) return k.trim();
+        const existing = groqKeySlots.find(s => s.index === i);
+        return existing?.hasValue ? "__KEEP__" : "";
+      });
+      const headers = await getAdminHeaders();
+      const res = await fetch("/api/admin/groq-keys", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ keys: payload }),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      toast({ title: "Groq Keys Saved", description: "Groq API key pool updated." });
+      fetchGroqKeys();
+    } catch {
+      toast({ title: "Error", description: "Could not save Groq keys.", variant: "destructive" });
+    } finally {
+      setSavingGroq(false);
+    }
+  };
+
   const toggleShowKey = (i: number) => {
     setShowKeys(prev => {
+      const next = [...prev];
+      next[i] = !next[i];
+      return next;
+    });
+  };
+
+  const toggleShowGroqKey = (i: number) => {
+    setShowGroqKeys(prev => {
       const next = [...prev];
       next[i] = !next[i];
       return next;
@@ -165,7 +216,9 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
                   className={cn(
                     "relative rounded-xl border px-3 py-2.5 text-left transition-all duration-200",
                     selectedModel === m.id
-                      ? "border-[#00c8ff]/60 bg-[#00c8ff]/10"
+                      ? m.provider === "groq"
+                        ? "border-orange-400/60 bg-orange-400/10"
+                        : "border-[#00c8ff]/60 bg-[#00c8ff]/10"
                       : "border-[#1a2a4a] bg-[#0d1528] hover:border-[#1a3a5a]"
                   )}
                 >
@@ -175,11 +228,12 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
                       "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
                       m.badge === "Best" ? "bg-purple-500/20 text-purple-300" :
                       m.badge === "Fast" ? "bg-cyan-500/20 text-cyan-300" :
+                      m.badge === "Groq" ? "bg-orange-500/20 text-orange-300" :
                       "bg-slate-500/20 text-slate-300"
                     )}>{m.badge}</span>
                   </div>
-                  {selectedModel === m.id && (
-                    <CheckCircle2 className="absolute top-2 right-2 w-3 h-3 text-cyan-400 hidden" />
+                  {m.provider === "groq" && (
+                    <p className="text-[9px] text-orange-400/70 mt-0.5">Text-only · Ultra-fast</p>
                   )}
                 </button>
               ))}
@@ -287,7 +341,77 @@ export function MasterControlPanel({ open, onOpenChange }: MasterControlProps) {
             className="w-full bg-gradient-to-r from-blue-700 to-purple-700 hover:from-blue-600 hover:to-purple-600 text-white font-semibold text-sm h-9"
           >
             {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-            Save API Key Pool
+            Save Gemini Key Pool
+          </Button>
+
+          <Separator className="bg-[#0d2040]" />
+
+          {/* Groq API Key Pool */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <SectionLabel icon={<Key className="w-3.5 h-3.5 text-orange-400" />} label="Groq API Keys" />
+              <div className="flex items-center gap-1.5 text-[11px]">
+                <div className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" />
+                <span className="text-slate-400">Active: Key #{groqActiveKeyIndex + 1}</span>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500 mb-3">
+              Enter up to {MAX_GROQ_KEYS} Groq API keys (Bearer auth). Used when a Groq model is selected.
+            </p>
+            <div className="space-y-2">
+              {Array.from({ length: MAX_GROQ_KEYS }).map((_, i) => {
+                const slot = groqKeySlots.find(s => s.index === i);
+                const isActive = groqActiveKeyIndex === i && slot?.hasValue;
+                return (
+                  <div key={i} className="flex items-center gap-2">
+                    <div className={cn(
+                      "shrink-0 w-6 h-6 rounded-md text-[10px] font-bold flex items-center justify-center",
+                      isActive ? "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/50" : "bg-white/5 text-slate-500"
+                    )}>
+                      {i + 1}
+                    </div>
+                    <div className="relative flex-1">
+                      <Input
+                        type={showGroqKeys[i] ? "text" : "password"}
+                        placeholder={slot?.hasValue ? slot.masked : `Groq Key ${i + 1}${i === 0 ? " (required)" : " (optional)"}`}
+                        value={groqKeys[i]}
+                        onChange={e => {
+                          const updated = [...groqKeys];
+                          updated[i] = e.target.value;
+                          setGroqKeys(updated);
+                        }}
+                        className="bg-[#0d1528] border-[#2a1a0a] text-white text-xs h-8 pr-8 placeholder:text-slate-600 focus:border-orange-500/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleShowGroqKey(i)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                      >
+                        {showGroqKeys[i] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    {slot?.hasValue && !groqKeys[i] && (
+                      <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
+                    )}
+                    {!slot?.hasValue && !groqKeys[i] && (
+                      <AlertCircle className="w-4 h-4 text-slate-600 shrink-0" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-slate-600 mt-2">
+              Get your free key at <span className="text-orange-400/70">console.groq.com</span>. Leave blank to keep existing.
+            </p>
+          </div>
+
+          <Button
+            onClick={handleSaveGroqKeys}
+            disabled={savingGroq}
+            className="w-full bg-gradient-to-r from-orange-700 to-amber-700 hover:from-orange-600 hover:to-amber-600 text-white font-semibold text-sm h-9"
+          >
+            {savingGroq ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+            Save Groq Key Pool
           </Button>
 
         </div>

@@ -5,10 +5,12 @@ import path from "path";
 const router: IRouter = Router();
 
 const KEYS_FILE = path.join("/tmp", "promptly_api_keys.json");
+const GROQ_KEYS_FILE = path.join("/tmp", "promptly_groq_keys.json");
 const CONFIG_FILE = path.join("/tmp", "promptly_admin_config.json");
 const ADMIN_EMAIL = "invisibilmails@gmail.com";
 
 export const MAX_KEYS = 10;
+export const MAX_GROQ_KEYS = 5;
 
 export interface AdminConfig {
   model: string;
@@ -20,6 +22,7 @@ export interface KeyStore {
   activeIndex: number;
 }
 
+// ── Gemini key store ──────────────────────────────────────────────────────────
 export function loadKeys(): KeyStore {
   try {
     return JSON.parse(fs.readFileSync(KEYS_FILE, "utf-8"));
@@ -32,6 +35,20 @@ export function saveKeys(store: KeyStore): void {
   try { fs.writeFileSync(KEYS_FILE, JSON.stringify(store)); } catch { /* non-fatal */ }
 }
 
+// ── Groq key store ────────────────────────────────────────────────────────────
+export function loadGroqKeys(): KeyStore {
+  try {
+    return JSON.parse(fs.readFileSync(GROQ_KEYS_FILE, "utf-8"));
+  } catch {
+    return { keys: [], activeIndex: 0 };
+  }
+}
+
+export function saveGroqKeys(store: KeyStore): void {
+  try { fs.writeFileSync(GROQ_KEYS_FILE, JSON.stringify(store)); } catch { /* non-fatal */ }
+}
+
+// ── Config ────────────────────────────────────────────────────────────────────
 export function loadConfig(): AdminConfig {
   try {
     return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf-8"));
@@ -84,6 +101,7 @@ async function adminGuard(req: Request, res: Response, next: NextFunction): Prom
   next();
 }
 
+// ── Gemini key routes ─────────────────────────────────────────────────────────
 router.get("/admin/keys", adminGuard, (_req, res) => {
   const store = loadKeys();
   res.json({
@@ -108,6 +126,32 @@ router.post("/admin/keys", adminGuard, (req, res) => {
   res.json({ success: true, count: filtered.filter(Boolean).length });
 });
 
+// ── Groq key routes ───────────────────────────────────────────────────────────
+router.get("/admin/groq-keys", adminGuard, (_req, res) => {
+  const store = loadGroqKeys();
+  res.json({
+    count: store.keys.length,
+    activeIndex: store.activeIndex,
+    keys: store.keys.map((k, i) => ({ index: i, masked: maskKey(k), hasValue: k.length > 0 })),
+  });
+});
+
+router.post("/admin/groq-keys", adminGuard, (req, res) => {
+  const { keys } = req.body as { keys: string[] };
+  if (!Array.isArray(keys) || keys.length > MAX_GROQ_KEYS) {
+    res.status(400).json({ error: "Invalid keys array (max 5)" });
+    return;
+  }
+  const existing = loadGroqKeys();
+  const filtered = keys.map((k, i) => {
+    if (k === "__KEEP__") return existing.keys[i] ?? "";
+    return typeof k === "string" ? k.trim() : "";
+  });
+  saveGroqKeys({ keys: filtered, activeIndex: 0 });
+  res.json({ success: true, count: filtered.filter(Boolean).length });
+});
+
+// ── Config routes ─────────────────────────────────────────────────────────────
 router.get("/admin/config", adminGuard, (_req, res) => {
   res.json(loadConfig());
 });
