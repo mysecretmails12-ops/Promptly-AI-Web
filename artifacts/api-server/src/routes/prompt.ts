@@ -35,6 +35,15 @@ function checkAndIncrementQuota(): { allowed: boolean; remaining: number } {
   return { allowed: true, remaining: DAILY_LIMIT - updated.count };
 }
 
+/** Convert a browser base64 data URL → Gemini inlineData part */
+function dataUrlToPart(dataUrl: string) {
+  const commaIdx = dataUrl.indexOf(",");
+  const header = dataUrl.slice(0, commaIdx);          // "data:image/jpeg;base64"
+  const data   = dataUrl.slice(commaIdx + 1);          // raw base64 string
+  const mimeType = header.replace("data:", "").replace(";base64", "");
+  return { inlineData: { mimeType, data } };
+}
+
 // ── Multi-key AI client factory ───────────────────────────────────────────────
 function getAIClient(apiKey?: string) {
   if (apiKey && apiKey.trim()) {
@@ -193,6 +202,9 @@ OUTPUT FORMAT — STRICT
 - Must feel cinematic, alive, and ready to produce a stunning result in any professional AI tool (Midjourney, DALL-E 3, Stable Diffusion, Sora, Runway, Kling, Pika)
 - If the user's input is vague (e.g. "a sunset"), make bold creative decisions — choose a specific location, character, emotion, and moment. Never ask for clarification, always create.`;
 
+// ── Suggest mode system instruction ─────────────────────────────────────────
+const SUGGEST_INSTRUCTION = `You are a creative visual analyst. When given one or more reference images, identify their core elements (subject, lighting, color palette, mood, environment, composition style) and distill them into a short, evocative creative description in 10–20 words. This will be used as a starting "prompt idea" that the user can expand on. Output only the description — no labels, no preamble, no quotation marks. Keep it concrete, creative, and specific.`;
+
 // ── Route ────────────────────────────────────────────────────────────────────
 router.post("/generate-prompt", async (req, res) => {
   const quota = checkAndIncrementQuota();
@@ -211,9 +223,17 @@ router.post("/generate-prompt", async (req, res) => {
   }
 
   const { userInput, type, styles = [], moods = [] } = parsed.data;
+  // Extra fields not in the generated spec — validated manually
+  const rawImages = (req.body as Record<string, unknown>).images;
+  const rawMode   = (req.body as Record<string, unknown>).mode;
+  const images: string[] = Array.isArray(rawImages) ? rawImages.filter(s => typeof s === "string") : [];
+  const mode: "suggest" | "generate" = rawMode === "suggest" ? "suggest" : "generate";
 
-  if (!userInput?.trim()) {
-    res.status(400).json({ error: "userInput is required" });
+  const hasImages = images.length > 0;
+  const hasText   = userInput?.trim().length > 0;
+
+  if (!hasText && !hasImages) {
+    res.status(400).json({ error: "userInput or at least one image is required" });
     return;
   }
 
@@ -221,7 +241,47 @@ router.post("/generate-prompt", async (req, res) => {
   const model = config.model ?? "gemini-2.5-flash";
   const temperature = Math.max(0, Math.min(2, (config.creativeIntensity ?? 50) / 50));
 
-  const userMessage = `RAW USER IDEA (may be in any language, may be from voice): "${userInput}"
+  // Build multimodal content parts
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const parts: any[] = [];
+  for (const img of images) {
+    try { parts.push(dataUrlToPart(img)); } catch { /* skip malformed */ }
+  }
+
+  if (mode === "suggest") {
+    // Light call: analyze image → short idea for the prompt input box
+    const suggestPrompt = hasText
+      ? `Image(s) above + user hint: "${userInput}". Describe the core visual concept in 10–20 words.`
+      : "Describe the core visual concept of the image(s) above in 10–20 words.";
+    parts.push({ text: suggestPrompt });
+
+    try {
+      const suggestion = await generateWithRotation(
+        model,
+        0.7,
+        [{ role: "user", parts }],
+        SUGGEST_INSTRUCTION,
+      );
+      const result = GeneratePromptResponse.parse({ prompt: suggestion });
+      res.set("X-Quota-Remaining", String(quota.remaining));
+      res.json(result);
+    } catch (err: unknown) {
+      req.log.error({ err }, "Gemini suggest failed");
+      const message = err instanceof Error ? err.message : "Unknown error";
+      res.status(500).json({ error: `Suggestion failed: ${message}` });
+    }
+    return;
+  }
+
+  // ── generate mode (default) ───────────────────────────────────────────────
+  let contextNote = "";
+  if (hasImages && hasText) {
+    contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s). Deeply analyze the image(s) — subject, lighting, color, mood, environment, composition — and COMBINE that visual intelligence with the user's text idea below to create the most accurate, richly detailed prompt possible.`;
+  } else if (hasImages) {
+    contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s) with no text idea. Deeply analyze the image(s) and reconstruct the scene into a world-class cinematic prompt capturing its exact essence.`;
+  }
+
+  const userMessage = `RAW USER IDEA (may be in any language, may be from voice): "${userInput || "Generate from the reference image(s)"}"${contextNote}
 ${styles.length > 0 ? `\nAPPLY THESE STYLES (weave organically, do not list): ${styles.join(", ")}` : ""}
 ${moods.length > 0 ? `\nAPPLY THESE MOODS (weave organically, do not list): ${moods.join(", ")}` : ""}
 \nTARGET MEDIUM: ${type === "video" ? "VIDEO PROMPT — include camera movement, frame rate, aspect ratio, color science, director reference" : "PHOTO / IMAGE PROMPT — include camera, lens, aperture, lighting, color grade, photographer reference"}
@@ -235,11 +295,13 @@ TASK: Transform the raw idea above into a world-class, production-level ${type} 
 
 Generate now:`;
 
+  parts.push({ text: userMessage });
+
   try {
     const promptText = await generateWithRotation(
       model,
       temperature,
-      [{ role: "user", parts: [{ text: userMessage }] }],
+      [{ role: "user", parts }],
       SYSTEM_INSTRUCTION,
     );
 

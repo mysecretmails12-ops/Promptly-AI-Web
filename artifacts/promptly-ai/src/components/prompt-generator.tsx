@@ -57,6 +57,8 @@ async function callGeneratePrompt(payload: {
   type: "photo" | "video";
   styles: string[];
   moods: string[];
+  images?: string[];
+  mode?: "suggest" | "generate";
 }): Promise<string> {
   const res = await fetch("/api/generate-prompt", {
     method: "POST",
@@ -245,6 +247,31 @@ export function PromptGenerator() {
   const removeImage = (index: number) =>
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
 
+  /** Magic ball + image: analyze image → fill prompt input box with a short idea */
+  const generateSuggestionFromImage = async () => {
+    if (isGenerating || cooldown > 0) return;
+    if (!user) { setSignInModalOpen(true); return; }
+    setIsGenerating(true);
+    try {
+      const suggestion = await callGeneratePrompt({
+        userInput: prompt.trim(),
+        type: activeTab,
+        styles: [],
+        moods: [],
+        images: uploadedImages,
+        mode: "suggest",
+      });
+      setPrompt(suggestion);
+      toast({ title: "✦ Image analyzed!", description: "Edit the suggestion then hit Send to generate your full prompt." });
+    } catch (err) {
+      if (err instanceof QuotaExceededError) { setQuotaExceeded(true); setQuotaModalOpen(true); }
+      else toast({ title: "Analysis failed", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setIsGenerating(false);
+      setIsMagicSpinning(false);
+    }
+  };
+
   const generatePrompt = async () => {
     if (isGenerating || cooldown > 0) return;
     if (quotaExceeded) { setQuotaModalOpen(true); return; }
@@ -264,12 +291,14 @@ export function PromptGenerator() {
     setCooldown(10);
 
     try {
-      const userInput = prompt.trim() || "Create a stunning composition from the reference images";
+      const userInput = prompt.trim();
       const enhanced = await callGeneratePrompt({
         userInput,
         type: activeTab,
         styles: selectedStyles,
         moods: selectedMoods,
+        images: uploadedImages.length > 0 ? uploadedImages : undefined,
+        mode: "generate",
       });
 
       const withSize = selectedSize
@@ -462,14 +491,16 @@ export function PromptGenerator() {
               {uploadedImages.length > 0 && (
                 <div className="flex gap-2 flex-wrap pt-1">
                   {uploadedImages.map((src, idx) => (
-                    <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border group shrink-0">
+                    <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-border/60 shrink-0">
                       <img src={src} alt={`Reference ${idx + 1}`} className="w-full h-full object-cover" />
+                      {/* Always-visible X badge */}
                       <button
                         onClick={() => removeImage(idx)}
-                        className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 border border-white/20 flex items-center justify-center hover:bg-red-500/80 transition-colors"
                         data-testid={`remove-image-${idx}`}
+                        title="Remove image"
                       >
-                        <X className="w-3.5 h-3.5 text-white" />
+                        <X className="w-2.5 h-2.5 text-white" />
                       </button>
                     </div>
                   ))}
@@ -537,7 +568,11 @@ export function PromptGenerator() {
                 <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2">
                   {/* 🔮 Magic Enhance */}
                   <button
-                    onClick={() => { setIsMagicSpinning(true); generatePrompt(); }}
+                    onClick={() => {
+                      setIsMagicSpinning(true);
+                      if (uploadedImages.length > 0) generateSuggestionFromImage();
+                      else generatePrompt();
+                    }}
                     disabled={isGenerating || cooldown > 0 || quotaExceeded}
                     className="p-1.5 rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                     title="Magic Enhance — expand your idea into a detailed AI prompt"
