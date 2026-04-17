@@ -296,10 +296,13 @@ router.post("/generate-prompt", async (req, res) => {
 
   const { userInput, type, styles = [], moods = [] } = parsed.data;
   // Extra fields not in the generated spec — validated manually
-  const rawImages = (req.body as Record<string, unknown>).images;
-  const rawMode   = (req.body as Record<string, unknown>).mode;
+  const rawBody  = req.body as Record<string, unknown>;
+  const rawImages = rawBody.images;
+  const rawMode   = rawBody.mode;
+  const rawTurbo  = rawBody.turboMode;
   const images: string[] = Array.isArray(rawImages) ? rawImages.filter(s => typeof s === "string") : [];
   const mode: "suggest" | "generate" = rawMode === "suggest" ? "suggest" : "generate";
+  const turboMode = rawTurbo === true;
 
   const hasImages = images.length > 0;
   const hasText   = userInput?.trim().length > 0;
@@ -310,8 +313,20 @@ router.post("/generate-prompt", async (req, res) => {
   }
 
   const config = loadConfig();
-  const rawModel = config.model ?? "gemini-2.5-flash";
   const temperature = Math.max(0, Math.min(2, (config.creativeIntensity ?? 50) / 50));
+
+  // ── Model routing ─────────────────────────────────────────────────────────
+  // Turbo ON + no images → Groq (fast text-only)
+  // Turbo ON + images    → Gemini 1.5 Flash (Groq can't process images)
+  // Turbo OFF            → use admin-configured model
+  let rawModel: string;
+  if (turboMode && !hasImages) {
+    rawModel = "groq:llama3-8b-8192";
+  } else if (turboMode && hasImages) {
+    rawModel = "gemini-1.5-flash";
+  } else {
+    rawModel = config.model ?? "gemini-2.5-flash";
+  }
 
   // Detect provider from model id prefix
   const isGroq = rawModel.startsWith("groq:");

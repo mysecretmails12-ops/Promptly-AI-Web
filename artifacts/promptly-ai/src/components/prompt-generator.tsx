@@ -2,11 +2,12 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Sparkles, X, Copy, ChevronDown,
   Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw, Settings,
-  Lock, Trash2, ChevronUp, LogIn, ThumbsUp, ThumbsDown
+  Lock, Trash2, ChevronUp, LogIn, ThumbsUp, ThumbsDown, Zap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { usePromptHistory } from "@/hooks/use-prompt-history";
 import { TypewriterPlaceholder, FadingPlaceholder } from "./typewriter-placeholder";
 import { FeedbackModal } from "./feedback-modal";
@@ -59,6 +60,7 @@ async function callGeneratePrompt(payload: {
   moods: string[];
   images?: string[];
   mode?: "suggest" | "generate";
+  turboMode?: boolean;
 }): Promise<string> {
   const res = await fetch("/api/generate-prompt", {
     method: "POST",
@@ -116,6 +118,7 @@ export function PromptGenerator() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  const [turboMode, setTurboMode] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -260,6 +263,7 @@ export function PromptGenerator() {
         moods: [],
         images: uploadedImages,
         mode: "suggest",
+        turboMode,
       });
       setPrompt(suggestion);
       toast({ title: "✦ Image analyzed!", description: "Edit the suggestion then hit Send to generate your full prompt." });
@@ -299,6 +303,7 @@ export function PromptGenerator() {
         moods: selectedMoods,
         images: uploadedImages.length > 0 ? uploadedImages : undefined,
         mode: "generate",
+        turboMode,
       });
 
       const withSize = selectedSize
@@ -538,10 +543,54 @@ export function PromptGenerator() {
 
             {/* Prompt Ideas Input */}
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                Prompt Ideas
-              </h3>
-              <div className="relative">
+              {/* Header row: label + Turbo toggle */}
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                  Prompt Ideas
+                </h3>
+                <div className="flex items-center gap-2">
+                  {/* Model badge */}
+                  <span
+                    className={cn(
+                      "flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-all duration-300",
+                      turboMode && uploadedImages.length === 0
+                        ? "bg-orange-500/15 text-orange-300 border border-orange-500/30"
+                        : "bg-primary/10 text-primary/70 border border-primary/20"
+                    )}
+                  >
+                    {turboMode && uploadedImages.length === 0
+                      ? <><Zap className="w-2.5 h-2.5" /> Groq</>
+                      : <><Sparkles className="w-2.5 h-2.5" /> Gemini</>
+                    }
+                  </span>
+                  {/* Turbo toggle */}
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none group">
+                    <Zap className={cn(
+                      "w-3 h-3 transition-colors duration-200",
+                      turboMode ? "text-orange-400" : "text-muted-foreground/50"
+                    )} />
+                    <span className={cn(
+                      "text-[10px] font-bold uppercase tracking-widest transition-colors duration-200",
+                      turboMode ? "text-orange-400" : "text-muted-foreground/50"
+                    )}>Turbo</span>
+                    <Switch
+                      checked={turboMode}
+                      onCheckedChange={setTurboMode}
+                      className={cn(
+                        "scale-75 transition-all duration-200",
+                        turboMode && "[&>span]:bg-orange-400 bg-orange-500/30"
+                      )}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className={cn(
+                "relative rounded-xl transition-all duration-300",
+                turboMode && uploadedImages.length === 0
+                  ? "shadow-[0_0_0_1px_rgba(249,115,22,0.4),0_0_12px_rgba(249,115,22,0.15)]"
+                  : ""
+              )}>
                 <textarea
                   ref={textareaRef}
                   value={prompt}
@@ -555,7 +604,10 @@ export function PromptGenerator() {
                   }}
                   rows={4}
                   className={cn(
-                    "w-full resize-none rounded-xl bg-black/30 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all pb-12 placeholder:text-transparent",
+                    "w-full resize-none rounded-xl bg-black/30 border text-sm text-foreground focus:outline-none transition-all pb-12 placeholder:text-transparent",
+                    turboMode && uploadedImages.length === 0
+                      ? "border-orange-500/40 focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/60"
+                      : "border-border focus:ring-2 focus:ring-primary/50 focus:border-primary/50",
                     prompt.length > 0 ? "pt-3 pl-3 pr-8" : "p-3"
                   )}
                   data-testid="prompt-input"
