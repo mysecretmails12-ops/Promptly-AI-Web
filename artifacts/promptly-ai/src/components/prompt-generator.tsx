@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Sparkles, X, Copy, ChevronDown,
   Image as ImageIcon, Video, Clock, Plus, Send, Mic, Upload, RotateCcw, Settings,
-  Lock, Trash2, ChevronUp, LogIn
+  Lock, Trash2, ChevronUp, LogIn, ThumbsUp, ThumbsDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -94,6 +94,8 @@ export function PromptGenerator() {
   const [negativePrompt, setNegativePrompt] = useState("");
   const [negativePromptFocused, setNegativePromptFocused] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isMagicSpinning, setIsMagicSpinning] = useState(false);
+  const [likeState, setLikeState] = useState<"liked" | "disliked" | null>(null);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [displayedText, setDisplayedText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -252,6 +254,7 @@ export function PromptGenerator() {
 
     setIsGenerating(true);
     setGeneratedPrompt(null);
+    setLikeState(null);
     setCooldown(10);
 
     try {
@@ -284,6 +287,7 @@ export function PromptGenerator() {
       }
     } finally {
       setIsGenerating(false);
+      setIsMagicSpinning(false);
     }
   };
 
@@ -525,13 +529,13 @@ export function PromptGenerator() {
                 <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2">
                   {/* 🔮 Magic Enhance */}
                   <button
-                    onClick={generatePrompt}
+                    onClick={() => { setIsMagicSpinning(true); generatePrompt(); }}
                     disabled={isGenerating || cooldown > 0 || quotaExceeded}
                     className="p-1.5 rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                     title="Magic Enhance — expand your idea into a detailed AI prompt"
                     data-testid="magic-enhance-btn"
                   >
-                    <span className={isGenerating ? "crystal-spin" : "crystal-idle"} style={{ fontSize: 18, lineHeight: 1 }}>
+                    <span className={isMagicSpinning ? "crystal-spin" : "crystal-idle"} style={{ fontSize: 18, lineHeight: 1 }}>
                       🔮
                     </span>
                   </button>
@@ -751,9 +755,38 @@ export function PromptGenerator() {
                 )}
               </div>
 
-              {/* Regenerate button — below the output box, shown once typing finishes */}
+              {/* Action row — like/unlike left, regenerate right */}
               {generatedPrompt && !isGenerating && !isTyping && (
-                <div className="flex justify-end pt-1 animate-in fade-in duration-300">
+                <div className="flex items-center justify-between pt-1 animate-in fade-in duration-300">
+                  {/* Like / Unlike */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setLikeState(prev => prev === "liked" ? null : "liked")}
+                      className={cn(
+                        "flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-all duration-200",
+                        likeState === "liked"
+                          ? "text-emerald-400 bg-emerald-400/15 scale-105"
+                          : "text-muted-foreground hover:text-emerald-400 hover:bg-emerald-400/10"
+                      )}
+                      title="Like this prompt"
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => setLikeState(prev => prev === "disliked" ? null : "disliked")}
+                      className={cn(
+                        "flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-all duration-200",
+                        likeState === "disliked"
+                          ? "text-rose-400 bg-rose-400/15 scale-105"
+                          : "text-muted-foreground hover:text-rose-400 hover:bg-rose-400/10"
+                      )}
+                      title="Dislike this prompt"
+                    >
+                      <ThumbsDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Regenerate */}
                   <button
                     onClick={generatePrompt}
                     className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors px-3 py-1.5 rounded-lg hover:bg-primary/10"
