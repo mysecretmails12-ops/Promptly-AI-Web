@@ -343,7 +343,7 @@ export function PromptGenerator() {
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
       {/* Header */}
-      <header className="relative flex flex-col items-center justify-center text-center space-y-3 mb-8">
+      <header className="relative flex flex-col items-center justify-center text-center space-y-3">
         <button
           onClick={() => setSettingsOpen(true)}
           aria-label="Open Settings"
@@ -598,8 +598,8 @@ export function PromptGenerator() {
             </div>
 
             {/* Negative Prompt */}
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-semibold text-muted-foreground/70 uppercase tracking-widest flex items-center gap-1.5">
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                 <span>Avoid in Image</span>
                 <span>🚫</span>
               </h3>
@@ -948,6 +948,16 @@ export function PromptGenerator() {
       onSubmit={() => {
         setFeedbackSubmitted(true);
         setFeedbackOpen(false);
+        toast({
+          title: "✦ Thank you for your feedback!",
+          duration: 2500,
+          className: [
+            "border border-white/10 shadow-2xl",
+            "text-slate-100 font-medium",
+            "backdrop-blur-xl rounded-2xl",
+          ].join(" "),
+          style: { background: "rgba(10,18,40,0.96)" },
+        });
       }}
       onCancel={() => {
         setFeedbackOpen(false);
