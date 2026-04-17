@@ -759,30 +759,40 @@ export function PromptGenerator() {
               {generatedPrompt && !isGenerating && !isTyping && (
                 <div className="flex items-center justify-between pt-1 animate-in fade-in duration-300">
                   {/* Like / Unlike */}
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setLikeState(prev => prev === "liked" ? null : "liked")}
                       className={cn(
-                        "flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-all duration-200",
+                        "flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border backdrop-blur-sm transition-all duration-200",
                         likeState === "liked"
-                          ? "text-emerald-400 bg-emerald-400/15 scale-105"
-                          : "text-muted-foreground hover:text-emerald-400 hover:bg-emerald-400/10"
+                          ? "text-emerald-300 border-emerald-400/30 scale-105"
+                          : "text-muted-foreground/60 border-white/8 hover:text-emerald-300 hover:border-emerald-400/25"
                       )}
+                      style={{
+                        background: likeState === "liked"
+                          ? "rgba(52,211,153,0.08)"
+                          : "rgba(255,255,255,0.04)",
+                      }}
                       title="Like this prompt"
                     >
-                      <ThumbsUp className="w-3.5 h-3.5" />
+                      <ThumbsUp className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
                     <button
                       onClick={() => setLikeState(prev => prev === "disliked" ? null : "disliked")}
                       className={cn(
-                        "flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-all duration-200",
+                        "flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border backdrop-blur-sm transition-all duration-200",
                         likeState === "disliked"
-                          ? "text-rose-400 bg-rose-400/15 scale-105"
-                          : "text-muted-foreground hover:text-rose-400 hover:bg-rose-400/10"
+                          ? "text-rose-300 border-rose-400/30 scale-105"
+                          : "text-muted-foreground/60 border-white/8 hover:text-rose-300 hover:border-rose-400/25"
                       )}
+                      style={{
+                        background: likeState === "disliked"
+                          ? "rgba(251,113,133,0.08)"
+                          : "rgba(255,255,255,0.04)",
+                      }}
                       title="Dislike this prompt"
                     >
-                      <ThumbsDown className="w-3.5 h-3.5" />
+                      <ThumbsDown className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
                   </div>
 
