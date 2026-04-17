@@ -358,16 +358,28 @@ export function PromptGenerator() {
   return (
     <>
     <style>{`
-      @keyframes crystalPulse {
-        0%, 100% { filter: drop-shadow(0 0 4px rgba(168,85,247,0.5)) drop-shadow(0 0 8px rgba(99,102,241,0.3)); transform: scale(1); }
-        50%       { filter: drop-shadow(0 0 10px rgba(168,85,247,0.9)) drop-shadow(0 0 18px rgba(99,102,241,0.6)); transform: scale(1.12); }
+      @keyframes eyeAuraPulse {
+        0%, 100% { box-shadow: 0 0 8px 3px rgba(56,189,248,0.35), 0 0 20px 6px rgba(59,130,246,0.18); }
+        50%       { box-shadow: 0 0 16px 6px rgba(56,189,248,0.65), 0 0 36px 12px rgba(59,130,246,0.32); }
       }
-      @keyframes crystalSpin {
-        from { transform: rotate(0deg) scale(1.15); }
-        to   { transform: rotate(360deg) scale(1.15); }
+      @keyframes eyeAuraScan {
+        0%, 100% { box-shadow: 0 0 20px 8px rgba(56,189,248,0.85), 0 0 48px 16px rgba(59,130,246,0.55), 0 0 72px 24px rgba(99,102,241,0.25); }
+        50%       { box-shadow: 0 0 28px 10px rgba(56,189,248,1), 0 0 60px 20px rgba(59,130,246,0.7), 0 0 96px 32px rgba(99,102,241,0.4); }
       }
-      .crystal-idle { animation: crystalPulse 1.8s ease-in-out infinite; display: inline-block; }
-      .crystal-spin { animation: crystalSpin 0.6s linear infinite; display: inline-block; }
+      @keyframes eyeIconFloat {
+        0%, 100% { transform: scale(1) translateY(0px); filter: brightness(1); }
+        50%       { transform: scale(1.08) translateY(-1px); filter: brightness(1.2); }
+      }
+      @keyframes eyeIconScan {
+        0%, 100% { transform: scale(1.1); filter: brightness(1.4) drop-shadow(0 0 4px rgba(56,189,248,0.9)); }
+        50%       { transform: scale(1.18); filter: brightness(1.8) drop-shadow(0 0 8px rgba(56,189,248,1)); }
+      }
+      .magic-eye-aura-idle { animation: eyeAuraPulse 2.2s ease-in-out infinite; }
+      .magic-eye-aura-scan { animation: eyeAuraScan 0.8s ease-in-out infinite; }
+      .magic-eye-icon-idle { animation: eyeIconFloat 2.2s ease-in-out infinite; }
+      .magic-eye-icon-scan { animation: eyeIconScan 0.8s ease-in-out infinite; }
+      .magic-eye-btn:hover .magic-eye-label { opacity: 0.85 !important; text-shadow: 0 0 6px rgba(56,189,248,0.9), 0 0 12px rgba(59,130,246,0.6) !important; }
+      .magic-eye-btn:hover .magic-eye-aura-idle { animation: eyeAuraScan 1.2s ease-in-out infinite; }
     `}</style>
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
@@ -566,19 +578,66 @@ export function PromptGenerator() {
 
                 {/* Mic + Send buttons bottom-right */}
                 <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2">
-                  {/* 🔮 Magic Enhance */}
+                  {/* ✦ Magic Eye */}
                   <button
                     onClick={() => {
                       setIsMagicSpinning(true);
                       generatePrompt();
                     }}
                     disabled={isGenerating || cooldown > 0 || quotaExceeded}
-                    className="p-1.5 rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                    title="Magic Enhance — expand your idea into a detailed AI prompt"
+                    className="magic-eye-btn relative flex flex-col items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                    title="Magic Eye — generate a detailed AI prompt from your image or idea"
                     data-testid="magic-enhance-btn"
+                    style={{ width: 40, height: 40 }}
                   >
-                    <span className={isMagicSpinning ? "crystal-spin" : "crystal-idle"} style={{ fontSize: 18, lineHeight: 1 }}>
-                      🔮
+                    {/* Neon aura ring */}
+                    <span
+                      className={isMagicSpinning ? "magic-eye-aura-scan" : "magic-eye-aura-idle"}
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        borderRadius: "50%",
+                        background: "radial-gradient(circle, rgba(56,189,248,0.12) 0%, transparent 70%)",
+                        transition: "all 0.3s ease",
+                      }}
+                    />
+                    {/* Eye icon */}
+                    <img
+                      src="/magic-eye.png"
+                      alt="Magic Eye"
+                      className={isMagicSpinning ? "magic-eye-icon-scan" : "magic-eye-icon-idle"}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        objectFit: "contain",
+                        position: "relative",
+                        zIndex: 1,
+                        borderRadius: "50%",
+                      }}
+                    />
+                    {/* Floating label */}
+                    <span
+                      className="magic-eye-label absolute pointer-events-none select-none transition-all duration-300"
+                      style={{
+                        top: -14,
+                        left: "50%",
+                        transform: "translateX(-50%)",
+                        fontSize: 7,
+                        fontWeight: 600,
+                        letterSpacing: "0.12em",
+                        color: "rgba(147,210,255,1)",
+                        opacity: isMagicSpinning ? 0.95 : 0.15,
+                        textTransform: "uppercase",
+                        whiteSpace: "nowrap",
+                        textShadow: isMagicSpinning
+                          ? "0 0 6px rgba(56,189,248,1), 0 0 12px rgba(59,130,246,0.8)"
+                          : "none",
+                        transition: "opacity 0.3s ease, text-shadow 0.3s ease",
+                        fontFamily: "'Inter', 'SF Pro Display', system-ui, sans-serif",
+                        zIndex: 2,
+                      }}
+                    >
+                      Magic Eye
                     </span>
                   </button>
                   <button
