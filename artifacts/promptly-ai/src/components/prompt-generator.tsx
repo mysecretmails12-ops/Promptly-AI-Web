@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { usePromptHistory } from "@/hooks/use-prompt-history";
-import { TypewriterPlaceholder } from "./typewriter-placeholder";
+import { TypewriterPlaceholder, FadingPlaceholder } from "./typewriter-placeholder";
 import { AnimatedTagline } from "./animated-tagline";
 import { QuotaModal } from "./quota-modal";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -92,6 +92,7 @@ export function PromptGenerator() {
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [selectedSize, setSelectedSize] = useState<SizeOption | null>(null);
   const [negativePrompt, setNegativePrompt] = useState("");
+  const [negativePromptFocused, setNegativePromptFocused] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [displayedText, setDisplayedText] = useState("");
@@ -594,13 +595,24 @@ export function PromptGenerator() {
                 <textarea
                   value={negativePrompt}
                   onChange={(e) => setNegativePrompt(e.target.value)}
+                  onFocus={() => setNegativePromptFocused(true)}
+                  onBlur={() => setNegativePromptFocused(false)}
                   rows={2}
-                  placeholder="E.g. blur, extra limbs, low quality, distorted"
-                  className="w-full resize-none rounded-xl text-sm text-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/30 transition-all pr-8 py-2.5 px-3 placeholder:text-muted-foreground/25 placeholder:text-sm placeholder:not-italic"
+                  className="w-full resize-none rounded-xl text-sm text-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/30 transition-all pr-8 py-2.5 px-3 placeholder:text-transparent"
                   style={{
                     background: "rgba(0,0,0,0.45)",
                     border: "1px solid rgba(255,255,255,0.07)",
                   }}
+                />
+                <FadingPlaceholder
+                  phrases={[
+                    "E.g. blur, low quality...",
+                    "E.g. extra fingers, distorted limbs...",
+                    "E.g. text, watermarks, signature...",
+                    "E.g. dark faces, bad anatomy...",
+                  ]}
+                  isActive={!negativePrompt && !negativePromptFocused}
+                  interval={2800}
                 />
                 {negativePrompt.length > 0 && (
                   <button
