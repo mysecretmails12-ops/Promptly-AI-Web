@@ -24,7 +24,7 @@ const MODELS = [
   { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", badge: "Best", provider: "gemini" },
   { id: "gemini-1.5-flash", label: "Gemini 1.5 Flash", badge: "Stable", provider: "gemini" },
   { id: "gemini-1.5-pro", label: "Gemini 1.5 Pro", badge: "Balanced", provider: "gemini" },
-  { id: "groq:llama3-8b-8192", label: "Llama 3 8B", badge: "Groq", provider: "groq" },
+  { id: "groq:llama-3.1-8b-instant", label: "Llama 3.1 8B", badge: "Groq", provider: "groq" },
 ];
 
 const MAX_KEYS = 10;

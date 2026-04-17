@@ -321,7 +321,7 @@ router.post("/generate-prompt", async (req, res) => {
   // Turbo OFF            → use admin-configured model
   let rawModel: string;
   if (turboMode && !hasImages) {
-    rawModel = "groq:llama3-8b-8192";
+    rawModel = "groq:llama-3.1-8b-instant";
   } else if (turboMode && hasImages) {
     rawModel = "gemini-1.5-flash";
   } else {
