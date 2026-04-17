@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { usePromptHistory } from "@/hooks/use-prompt-history";
 import { TypewriterPlaceholder } from "./typewriter-placeholder";
 import { AnimatedTagline } from "./animated-tagline";
-import { LiveCounter } from "./live-counter";
+import { QuotaModal } from "./quota-modal";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
@@ -102,6 +102,7 @@ export function PromptGenerator() {
   const [copied, setCopied] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -235,7 +236,8 @@ export function PromptGenerator() {
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
 
   const generatePrompt = async () => {
-    if (isGenerating || cooldown > 0 || quotaExceeded) return;
+    if (isGenerating || cooldown > 0) return;
+    if (quotaExceeded) { setQuotaModalOpen(true); return; }
     // Video prompts and image uploads require login; plain text photo prompts are free
     if (!user && (activeTab === "video" || uploadedImages.length > 0)) {
       setSignInModalOpen(true);
@@ -267,11 +269,7 @@ export function PromptGenerator() {
     } catch (err) {
       if (err instanceof QuotaExceededError) {
         setQuotaExceeded(true);
-        toast({
-          title: "Daily limit reached",
-          description: "1,450 requests used today. Resets at midnight UTC.",
-          variant: "destructive",
-        });
+        setQuotaModalOpen(true);
       } else {
         toast({
           title: "Generation failed",
@@ -354,7 +352,6 @@ export function PromptGenerator() {
           </h1>
         </div>
         <AnimatedTagline />
-        <LiveCounter />
       </header>
 
       {/* Settings Panel */}
@@ -382,6 +379,13 @@ export function PromptGenerator() {
       <GoogleSignInModal
         open={signInModalOpen}
         onOpenChange={setSignInModalOpen}
+      />
+
+      {/* Quota exceeded modal */}
+      <QuotaModal
+        open={quotaModalOpen}
+        onOpenChange={setQuotaModalOpen}
+        isAdmin={isAdmin}
       />
 
       {/* Main Content */}
@@ -541,24 +545,24 @@ export function PromptGenerator() {
                   </button>
                   <button
                     onClick={generatePrompt}
-                    disabled={isGenerating || cooldown > 0 || quotaExceeded}
+                    disabled={isGenerating || cooldown > 0}
                     className={cn(
                       "relative p-2 rounded-lg text-primary-foreground transition-all duration-200 shadow-md min-w-[36px] flex items-center justify-center",
                       quotaExceeded
-                        ? "bg-red-600/70 cursor-not-allowed"
+                        ? "bg-orange-700/70 hover:bg-orange-700/90 cursor-pointer"
                         : !isGenerating && cooldown === 0
                           ? "bg-primary hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105"
                           : "bg-primary opacity-60 cursor-not-allowed"
                     )}
                     title={
-                      quotaExceeded ? "Daily limit reached — resets at midnight UTC"
+                      quotaExceeded ? "Daily limit reached — click for details"
                         : cooldown > 0 ? `Please wait ${cooldown}s`
                         : "Generate prompt (Ctrl+Enter)"
                     }
                     data-testid="send-btn"
                   >
                     {quotaExceeded ? (
-                      <span className="text-[10px] font-bold leading-none">Limit</span>
+                      <span className="text-[10px] font-bold leading-none">🚀</span>
                     ) : isGenerating ? (
                       <Sparkles className="w-4 h-4 animate-spin" />
                     ) : cooldown > 0 ? (
