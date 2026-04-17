@@ -949,96 +949,160 @@ export function PromptGenerator() {
       </div>
 
       {/* History Section — logged-in users only */}
-      {user && history.length > 0 && (
-        <Collapsible className="bg-card rounded-xl border border-border overflow-hidden backdrop-blur-sm">
-          <CollapsibleTrigger className="flex items-center justify-between w-full p-4 hover:bg-white/5 transition-colors">
-            <span className="flex items-center text-muted-foreground hover:text-foreground transition-colors text-sm">
-              <Clock className="w-4 h-4 mr-2" />
-              Prompt History
-              <Badge variant="secondary" className="ml-2 text-[10px] px-1.5 py-0">{history.length}</Badge>
-            </span>
-            <ChevronDown className="w-4 h-4 text-muted-foreground transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="bg-black/20">
-            <div className="p-3 space-y-2 max-h-[420px] overflow-y-auto">
-              {history.map((item, i) => {
-                const isExpanded = expandedHistoryId === item.id;
-                const timeStr = new Date(item.timestamp).toLocaleString(undefined, {
-                  month: "short", day: "numeric",
-                  hour: "2-digit", minute: "2-digit",
-                });
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-background rounded-xl border border-border/50 hover:border-primary/30 transition-colors animate-in fade-in slide-in-from-top-2 overflow-hidden"
-                    style={{ animationDelay: `${i * 40}ms` }}
-                  >
-                    {/* Header row */}
-                    <div
-                      className="flex items-center gap-2 px-3 pt-3 pb-2 cursor-pointer"
-                      onClick={() => setExpandedHistoryId(isExpanded ? null : item.id)}
-                    >
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] px-1.5 py-0 shrink-0 flex items-center gap-1"
-                      >
-                        {item.type === "photo"
-                          ? <ImageIcon className="w-3 h-3" />
-                          : <Video className="w-3 h-3" />}
-                        {item.type}
-                      </Badge>
-                      <span className="flex-1 text-xs text-muted-foreground truncate">
-                        {item.originalPrompt || "Image Reference"}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground/60 shrink-0">{timeStr}</span>
-                      {isExpanded
-                        ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
-                    </div>
+      {user && history.length > 0 && (() => {
+        // ── Date grouping helper ──────────────────────────────────────────
+        const getDateGroup = (ts: number): string => {
+          const now = new Date();
+          const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const yesterday = new Date(today.getTime() - 86_400_000);
+          const d = new Date(ts);
+          const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          if (day.getTime() === today.getTime()) return "Today";
+          if (day.getTime() === yesterday.getTime()) return "Yesterday";
+          const diff = Math.floor((today.getTime() - day.getTime()) / 86_400_000);
+          if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
+          return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        };
 
-                    {/* Preview (collapsed) */}
-                    {!isExpanded && (
-                      <p
-                        className="px-3 pb-3 text-xs text-foreground/80 line-clamp-2 cursor-pointer"
-                        onClick={() => setExpandedHistoryId(item.id)}
-                      >
-                        {item.enhancedPrompt}
-                      </p>
-                    )}
+        let lastGroup = "";
+        return (
+          <Collapsible className="rounded-2xl border border-white/10 overflow-hidden bg-white/[0.03] backdrop-blur-xl">
+            <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-3.5 hover:bg-white/5 transition-colors group">
+              <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
+                <Clock className="w-4 h-4" />
+                Prompt History
+                <Badge variant="secondary" className="ml-0.5 text-[10px] px-1.5 py-0 rounded-full">{history.length}</Badge>
+              </span>
+              <ChevronDown className="w-4 h-4 text-muted-foreground/60 transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
+            </CollapsibleTrigger>
 
-                    {/* Expanded full prompt + actions */}
-                    {isExpanded && (
-                      <div className="px-3 pb-3 space-y-3">
-                        <p className="text-xs text-foreground leading-relaxed bg-black/20 rounded-lg p-3 border border-border/40">
-                          {item.enhancedPrompt}
-                        </p>
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => deleteHistoryItem(item.id)}
-                            className="flex items-center gap-1.5 text-xs text-red-400/70 hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Delete
-                          </button>
-                          <button
-                            onClick={() => copyHistoryItem(item.enhancedPrompt)}
-                            className="flex items-center gap-1.5 text-xs text-primary/80 hover:text-primary px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
-                            title="Copy"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            Copy
-                          </button>
+            <CollapsibleContent>
+              <div className="px-3 pb-3 pt-1 space-y-1 max-h-[480px] overflow-y-auto scrollbar-thin scrollbar-thumb-white/10">
+                {history.map((item, i) => {
+                  const isExpanded = expandedHistoryId === item.id;
+                  const isPhoto = item.type === "photo";
+                  const group = getDateGroup(item.timestamp);
+                  const showGroupHeader = group !== lastGroup;
+                  lastGroup = group;
+
+                  const timeStr = new Date(item.timestamp).toLocaleTimeString(undefined, {
+                    hour: "2-digit", minute: "2-digit",
+                  });
+
+                  return (
+                    <div key={item.id} className="animate-in fade-in slide-in-from-top-1" style={{ animationDelay: `${i * 35}ms` }}>
+                      {/* Date group separator */}
+                      {showGroupHeader && (
+                        <div className="flex items-center gap-2 py-2 px-1">
+                          <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">{group}</span>
+                          <div className="flex-1 h-px bg-white/5" />
                         </div>
+                      )}
+
+                      {/* Glassmorphism card */}
+                      <div
+                        className={cn(
+                          "relative rounded-xl border border-white/10 overflow-hidden transition-all duration-200 cursor-pointer",
+                          "hover:scale-[1.012] active:scale-[0.998]",
+                          "bg-white/[0.04] backdrop-blur-md",
+                          "border-l-2",
+                          isPhoto
+                            ? "border-l-blue-500/60 shadow-[0_2px_20px_rgba(59,130,246,0.08)] hover:shadow-[0_4px_28px_rgba(59,130,246,0.20)] hover:border-blue-500/80"
+                            : "border-l-orange-500/60 shadow-[0_2px_20px_rgba(249,115,22,0.08)] hover:shadow-[0_4px_28px_rgba(249,115,22,0.20)] hover:border-orange-500/80"
+                        )}
+                        onClick={() => setExpandedHistoryId(isExpanded ? null : item.id)}
+                      >
+                        {/* Subtle top glow stripe */}
+                        <div className={cn(
+                          "absolute top-0 left-0 right-0 h-px opacity-60",
+                          isPhoto ? "bg-gradient-to-r from-blue-500/60 via-blue-400/20 to-transparent"
+                                  : "bg-gradient-to-r from-orange-500/60 via-orange-400/20 to-transparent"
+                        )} />
+
+                        {/* Header row */}
+                        <div className="flex items-start gap-2 px-3 pt-3 pb-2">
+                          {/* Type badge */}
+                          <span className={cn(
+                            "flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 mt-px",
+                            isPhoto
+                              ? "bg-blue-500/15 text-blue-300 border border-blue-500/25"
+                              : "bg-orange-500/15 text-orange-300 border border-orange-500/25"
+                          )}>
+                            {isPhoto
+                              ? <><ImageIcon className="w-2.5 h-2.5" /> Vision</>
+                              : <><Zap className="w-2.5 h-2.5" /> Text</>
+                            }
+                          </span>
+
+                          {/* Original idea preview */}
+                          <span className="flex-1 text-xs text-foreground/70 truncate leading-5">
+                            {item.originalPrompt || "Image Reference"}
+                          </span>
+
+                          {/* Time + quick-copy + expand arrow */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-muted-foreground/50">{timeStr}</span>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); copyHistoryItem(item.enhancedPrompt); }}
+                              className="p-1 rounded-md transition-all duration-150 hover:bg-white/10 text-muted-foreground/40 hover:text-foreground"
+                              title="Copy prompt"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                            {isExpanded
+                              ? <ChevronUp className="w-3 h-3 text-muted-foreground/50" />
+                              : <ChevronDown className="w-3 h-3 text-muted-foreground/50" />}
+                          </div>
+                        </div>
+
+                        {/* Preview text (collapsed) */}
+                        {!isExpanded && (
+                          <p className="px-3 pb-3 text-xs text-foreground/60 line-clamp-2 leading-relaxed">
+                            {item.enhancedPrompt}
+                          </p>
+                        )}
+
+                        {/* Expanded: full prompt + action row */}
+                        {isExpanded && (
+                          <div className="px-3 pb-3 space-y-3">
+                            <p className={cn(
+                              "text-xs text-foreground/90 leading-relaxed rounded-lg p-3 border",
+                              isPhoto ? "bg-blue-950/20 border-blue-500/15" : "bg-orange-950/20 border-orange-500/15"
+                            )}>
+                              {item.enhancedPrompt}
+                            </p>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); deleteHistoryItem(item.id); }}
+                                className="flex items-center gap-1.5 text-xs text-red-400/60 hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-red-500/10 transition-all"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Delete
+                              </button>
+                              <button
+                                onClick={(e) => { e.stopPropagation(); copyHistoryItem(item.enhancedPrompt); }}
+                                className={cn(
+                                  "flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg transition-all",
+                                  isPhoto
+                                    ? "text-blue-400/80 hover:text-blue-300 hover:bg-blue-500/10"
+                                    : "text-orange-400/80 hover:text-orange-300 hover:bg-orange-500/10"
+                                )}
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                                Copy
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        );
+      })()}
 
       {/* Prompt history teaser for guests */}
       {!user && (
