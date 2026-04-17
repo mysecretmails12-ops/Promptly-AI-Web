@@ -359,27 +359,26 @@ export function PromptGenerator() {
     <>
     <style>{`
       @keyframes eyeAuraPulse {
-        0%, 100% { box-shadow: 0 0 8px 3px rgba(56,189,248,0.35), 0 0 20px 6px rgba(59,130,246,0.18); }
-        50%       { box-shadow: 0 0 16px 6px rgba(56,189,248,0.65), 0 0 36px 12px rgba(59,130,246,0.32); }
+        0%, 100% { box-shadow: 0 0 4px 1px rgba(56,189,248,0.3), 0 0 8px 2px rgba(59,130,246,0.15); }
+        50%       { box-shadow: 0 0 7px 2px rgba(56,189,248,0.55), 0 0 14px 4px rgba(59,130,246,0.25); }
       }
       @keyframes eyeAuraScan {
-        0%, 100% { box-shadow: 0 0 20px 8px rgba(56,189,248,0.85), 0 0 48px 16px rgba(59,130,246,0.55), 0 0 72px 24px rgba(99,102,241,0.25); }
-        50%       { box-shadow: 0 0 28px 10px rgba(56,189,248,1), 0 0 60px 20px rgba(59,130,246,0.7), 0 0 96px 32px rgba(99,102,241,0.4); }
+        0%, 100% { box-shadow: 0 0 8px 3px rgba(56,189,248,0.8), 0 0 16px 5px rgba(59,130,246,0.45); }
+        50%       { box-shadow: 0 0 12px 4px rgba(56,189,248,1), 0 0 22px 7px rgba(59,130,246,0.65); }
       }
       @keyframes eyeIconFloat {
-        0%, 100% { transform: scale(1) translateY(0px); filter: brightness(1); }
-        50%       { transform: scale(1.08) translateY(-1px); filter: brightness(1.2); }
+        0%, 100% { transform: scale(1); filter: brightness(1); }
+        50%       { transform: scale(1.08); filter: brightness(1.25); }
       }
       @keyframes eyeIconScan {
-        0%, 100% { transform: scale(1.1); filter: brightness(1.4) drop-shadow(0 0 4px rgba(56,189,248,0.9)); }
-        50%       { transform: scale(1.18); filter: brightness(1.8) drop-shadow(0 0 8px rgba(56,189,248,1)); }
+        0%, 100% { filter: brightness(1.4) drop-shadow(0 0 3px rgba(56,189,248,0.9)); }
+        50%       { filter: brightness(1.8) drop-shadow(0 0 6px rgba(56,189,248,1)); }
       }
       .magic-eye-aura-idle { animation: eyeAuraPulse 2.2s ease-in-out infinite; }
       .magic-eye-aura-scan { animation: eyeAuraScan 0.8s ease-in-out infinite; }
       .magic-eye-icon-idle { animation: eyeIconFloat 2.2s ease-in-out infinite; }
       .magic-eye-icon-scan { animation: eyeIconScan 0.8s ease-in-out infinite; }
-      .magic-eye-btn:hover .magic-eye-label { opacity: 0.85 !important; text-shadow: 0 0 6px rgba(56,189,248,0.9), 0 0 12px rgba(59,130,246,0.6) !important; }
-      .magic-eye-btn:hover .magic-eye-aura-idle { animation: eyeAuraScan 1.2s ease-in-out infinite; }
+      .magic-eye-btn:hover .magic-eye-aura-idle { animation: eyeAuraScan 1.4s ease-in-out infinite; }
     `}</style>
     <div className="w-full max-w-4xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
@@ -585,10 +584,9 @@ export function PromptGenerator() {
                       generatePrompt();
                     }}
                     disabled={isGenerating || cooldown > 0 || quotaExceeded}
-                    className="magic-eye-btn relative flex flex-col items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="magic-eye-btn relative flex items-center justify-center p-1.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
                     title="Magic Eye — generate a detailed AI prompt from your image or idea"
                     data-testid="magic-enhance-btn"
-                    style={{ width: 40, height: 40 }}
                   >
                     {/* Neon aura ring */}
                     <span
@@ -596,9 +594,8 @@ export function PromptGenerator() {
                       style={{
                         position: "absolute",
                         inset: 0,
-                        borderRadius: "50%",
-                        background: "radial-gradient(circle, rgba(56,189,248,0.12) 0%, transparent 70%)",
-                        transition: "all 0.3s ease",
+                        borderRadius: 8,
+                        pointerEvents: "none",
                       }}
                     />
                     {/* Eye icon */}
@@ -607,38 +604,13 @@ export function PromptGenerator() {
                       alt="Magic Eye"
                       className={isMagicSpinning ? "magic-eye-icon-scan" : "magic-eye-icon-idle"}
                       style={{
-                        width: 28,
-                        height: 28,
+                        width: 18,
+                        height: 18,
                         objectFit: "contain",
                         position: "relative",
                         zIndex: 1,
-                        borderRadius: "50%",
                       }}
                     />
-                    {/* Floating label */}
-                    <span
-                      className="magic-eye-label absolute pointer-events-none select-none transition-all duration-300"
-                      style={{
-                        top: -14,
-                        left: "50%",
-                        transform: "translateX(-50%)",
-                        fontSize: 7,
-                        fontWeight: 600,
-                        letterSpacing: "0.12em",
-                        color: "rgba(147,210,255,1)",
-                        opacity: isMagicSpinning ? 0.95 : 0.15,
-                        textTransform: "uppercase",
-                        whiteSpace: "nowrap",
-                        textShadow: isMagicSpinning
-                          ? "0 0 6px rgba(56,189,248,1), 0 0 12px rgba(59,130,246,0.8)"
-                          : "none",
-                        transition: "opacity 0.3s ease, text-shadow 0.3s ease",
-                        fontFamily: "'Inter', 'SF Pro Display', system-ui, sans-serif",
-                        zIndex: 2,
-                      }}
-                    >
-                      Magic Eye
-                    </span>
                   </button>
                   <button
                     onClick={toggleMic}
