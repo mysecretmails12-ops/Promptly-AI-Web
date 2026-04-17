@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { usePromptHistory } from "@/hooks/use-prompt-history";
 import { TypewriterPlaceholder, FadingPlaceholder } from "./typewriter-placeholder";
+import { FeedbackModal } from "./feedback-modal";
 import { AnimatedTagline } from "./animated-tagline";
 import { QuotaModal } from "./quota-modal";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -95,7 +96,12 @@ export function PromptGenerator() {
   const [negativePromptFocused, setNegativePromptFocused] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isMagicSpinning, setIsMagicSpinning] = useState(false);
+  const [isSendGenerating, setIsSendGenerating] = useState(false);
   const [likeState, setLikeState] = useState<"liked" | "disliked" | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<"liked" | "disliked" | null>(null);
+  const [feedbackOptions, setFeedbackOptions] = useState<string[]>([]);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [displayedText, setDisplayedText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -288,6 +294,7 @@ export function PromptGenerator() {
     } finally {
       setIsGenerating(false);
       setIsMagicSpinning(false);
+      setIsSendGenerating(false);
     }
   };
 
@@ -500,6 +507,7 @@ export function PromptGenerator() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                       e.preventDefault();
+                      setIsSendGenerating(true);
                       generatePrompt();
                     }
                   }}
@@ -553,7 +561,7 @@ export function PromptGenerator() {
                     <Mic className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={generatePrompt}
+                    onClick={() => { setIsSendGenerating(true); generatePrompt(); }}
                     disabled={isGenerating || cooldown > 0}
                     className={cn(
                       "relative p-2 rounded-lg text-primary-foreground transition-all duration-200 shadow-md min-w-[36px] flex items-center justify-center",
@@ -572,7 +580,7 @@ export function PromptGenerator() {
                   >
                     {quotaExceeded ? (
                       <span className="text-[10px] font-bold leading-none">🚀</span>
-                    ) : isGenerating ? (
+                    ) : isSendGenerating ? (
                       <Sparkles className="w-4 h-4 animate-spin" />
                     ) : cooldown > 0 ? (
                       <span className="text-xs font-bold tabular-nums leading-none">{cooldown}s</span>
@@ -761,7 +769,12 @@ export function PromptGenerator() {
                   {/* Like / Unlike */}
                   <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() => setLikeState(prev => prev === "liked" ? null : "liked")}
+                      onClick={() => {
+                        const next = likeState === "liked" ? null : "liked";
+                        setLikeState(next);
+                        if (next === "liked") { setFeedbackType("liked"); setFeedbackOptions([]); setFeedbackSubmitted(false); setFeedbackOpen(true); }
+                        else { setFeedbackOpen(false); }
+                      }}
                       className={cn(
                         "flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border backdrop-blur-sm transition-all duration-200",
                         likeState === "liked"
@@ -778,7 +791,12 @@ export function PromptGenerator() {
                       <ThumbsUp className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
                     <button
-                      onClick={() => setLikeState(prev => prev === "disliked" ? null : "disliked")}
+                      onClick={() => {
+                        const next = likeState === "disliked" ? null : "disliked";
+                        setLikeState(next);
+                        if (next === "disliked") { setFeedbackType("disliked"); setFeedbackOptions([]); setFeedbackSubmitted(false); setFeedbackOpen(true); }
+                        else { setFeedbackOpen(false); }
+                      }}
                       className={cn(
                         "flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border backdrop-blur-sm transition-all duration-200",
                         likeState === "disliked"
@@ -916,6 +934,25 @@ export function PromptGenerator() {
         </button>
       )}
     </div>
+
+    {/* Feedback modal */}
+    <FeedbackModal
+      open={feedbackOpen}
+      type={feedbackType}
+      selected={feedbackOptions}
+      onToggle={(opt) =>
+        setFeedbackOptions(prev =>
+          prev.includes(opt) ? prev.filter(o => o !== opt) : [...prev, opt]
+        )
+      }
+      onSubmit={() => {
+        setFeedbackSubmitted(true);
+        setFeedbackOpen(false);
+      }}
+      onCancel={() => {
+        setFeedbackOpen(false);
+      }}
+    />
     </>
   );
 }
