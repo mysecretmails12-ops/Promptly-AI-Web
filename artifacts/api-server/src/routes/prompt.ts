@@ -275,8 +275,12 @@ router.post("/generate-prompt", async (req, res) => {
 
   // ── generate mode (default) ───────────────────────────────────────────────
   let contextNote = "";
-  if (hasImages && hasText) {
+  if (hasImages && hasText && type === "video") {
+    contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s). Deeply analyze the image(s) — subject, lighting, color, mood, environment, composition — and COMBINE that visual intelligence with the user's text idea. Since this is a VIDEO PROMPT, you MUST translate the still image into motion: describe specific camera movements (cinematic pan, dolly push-in, orbital crane, FPV dive), motion effects (slow-motion particles, hyperlapse, volumetric fog drift, parallax layers), and how elements in the scene would animate or move.`;
+  } else if (hasImages && hasText) {
     contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s). Deeply analyze the image(s) — subject, lighting, color, mood, environment, composition — and COMBINE that visual intelligence with the user's text idea below to create the most accurate, richly detailed prompt possible.`;
+  } else if (hasImages && type === "video") {
+    contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s) with no text idea. Deeply analyze the image(s) and reconstruct the scene into a world-class cinematic VIDEO prompt. You MUST bring the still image to life with motion: specify exact camera movements (cinematic pan, dolly zoom, orbital crane shot, FPV drone dive), motion effects (slow-motion particles, light ray sweep, depth-of-field rack, atmospheric haze drift), and how every element in the scene moves, transforms, or evolves over the shot duration.`;
   } else if (hasImages) {
     contextNote = `\nIMAGE CONTEXT: The user has provided ${images.length} reference image(s) with no text idea. Deeply analyze the image(s) and reconstruct the scene into a world-class cinematic prompt capturing its exact essence.`;
   }

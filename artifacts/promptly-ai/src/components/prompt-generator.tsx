@@ -570,8 +570,7 @@ export function PromptGenerator() {
                   <button
                     onClick={() => {
                       setIsMagicSpinning(true);
-                      if (uploadedImages.length > 0) generateSuggestionFromImage();
-                      else generatePrompt();
+                      generatePrompt();
                     }}
                     disabled={isGenerating || cooldown > 0 || quotaExceeded}
                     className="p-1.5 rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
