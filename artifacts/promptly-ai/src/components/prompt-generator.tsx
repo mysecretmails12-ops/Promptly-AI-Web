@@ -597,6 +597,7 @@ export function PromptGenerator() {
                 <textarea
                   ref={textareaRef}
                   value={prompt}
+                  disabled={quotaModalOpen}
                   onChange={(e) => setPrompt(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -607,7 +608,7 @@ export function PromptGenerator() {
                   }}
                   rows={4}
                   className={cn(
-                    "w-full resize-none rounded-xl bg-black/30 border text-sm text-foreground focus:outline-none transition-all pb-12 placeholder:text-transparent",
+                    "w-full resize-none rounded-xl bg-black/30 border text-sm text-foreground focus:outline-none transition-all pb-12 placeholder:text-transparent disabled:opacity-40 disabled:cursor-not-allowed",
                     turboMode && uploadedImages.length === 0
                       ? "border-orange-500/40 focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/60"
                       : "border-border focus:ring-2 focus:ring-primary/50 focus:border-primary/50",
@@ -638,7 +639,7 @@ export function PromptGenerator() {
                       setIsMagicSpinning(true);
                       generatePrompt();
                     }}
-                    disabled={isGenerating || cooldown > 0 || quotaExceeded}
+                    disabled={isGenerating || cooldown > 0 || quotaModalOpen}
                     className="magic-eye-btn relative flex items-center justify-center p-1.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
                     title="Magic Eye — generate a detailed AI prompt from your image or idea"
                     data-testid="magic-enhance-btn"
@@ -682,25 +683,17 @@ export function PromptGenerator() {
                   </button>
                   <button
                     onClick={() => { setIsSendGenerating(true); generatePrompt(); }}
-                    disabled={isGenerating || cooldown > 0}
+                    disabled={isGenerating || cooldown > 0 || quotaModalOpen}
                     className={cn(
                       "relative p-2 rounded-lg text-primary-foreground transition-all duration-200 shadow-md min-w-[36px] flex items-center justify-center",
-                      quotaExceeded
-                        ? "bg-orange-700/70 hover:bg-orange-700/90 cursor-pointer"
-                        : !isGenerating && cooldown === 0
-                          ? "bg-primary hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105"
-                          : "bg-primary opacity-60 cursor-not-allowed"
+                      !isGenerating && cooldown === 0 && !quotaModalOpen
+                        ? "bg-primary hover:bg-primary/80 hover:shadow-[0_0_12px_rgba(59,130,246,0.6)] hover:scale-105"
+                        : "bg-primary opacity-60 cursor-not-allowed"
                     )}
-                    title={
-                      quotaExceeded ? "Daily limit reached — click for details"
-                        : cooldown > 0 ? `Please wait ${cooldown}s`
-                        : "Generate prompt (Ctrl+Enter)"
-                    }
+                    title={cooldown > 0 ? `Please wait ${cooldown}s` : "Generate prompt (Ctrl+Enter)"}
                     data-testid="send-btn"
                   >
-                    {quotaExceeded ? (
-                      <span className="text-[10px] font-bold leading-none">🚀</span>
-                    ) : isSendGenerating ? (
+                    {isSendGenerating ? (
                       <Sparkles className="w-4 h-4 animate-spin" />
                     ) : cooldown > 0 ? (
                       <span className="text-xs font-bold tabular-nums leading-none">{cooldown}s</span>
