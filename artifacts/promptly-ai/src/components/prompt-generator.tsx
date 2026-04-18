@@ -61,6 +61,7 @@ async function callGeneratePrompt(payload: {
   images?: string[];
   mode?: "suggest" | "generate";
   turboMode?: boolean;
+  promptLength?: "short" | "detailed";
 }): Promise<string> {
   const res = await fetch("/api/generate-prompt", {
     method: "POST",
@@ -119,6 +120,7 @@ export function PromptGenerator() {
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [turboMode, setTurboMode] = useState(false);
+  const [promptLength, setPromptLength] = useState<"short" | "detailed">("detailed");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -304,6 +306,7 @@ export function PromptGenerator() {
         images: uploadedImages.length > 0 ? uploadedImages : undefined,
         mode: "generate",
         turboMode,
+        promptLength,
       });
 
       const withSize = selectedSize
@@ -817,9 +820,32 @@ export function PromptGenerator() {
 
             {/* Your AI Vision Output — always present */}
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                Your AI Vision
-              </h3>
+              {/* Header row: label + Short/Detailed toggle */}
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                  Your AI Vision
+                </h3>
+                <div className="flex items-center bg-black/40 rounded-full p-0.5 border border-white/10">
+                  <button
+                    onClick={() => setPromptLength("short")}
+                    className={cn(
+                      "px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all duration-200",
+                      promptLength === "short"
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground/60 hover:text-foreground"
+                    )}
+                  >Short</button>
+                  <button
+                    onClick={() => setPromptLength("detailed")}
+                    className={cn(
+                      "px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all duration-200",
+                      promptLength === "detailed"
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground/60 hover:text-foreground"
+                    )}
+                  >Detailed</button>
+                </div>
+              </div>
 
               {/* Output box */}
               <div className={cn(
@@ -1039,16 +1065,9 @@ export function PromptGenerator() {
                             {item.originalPrompt || "Image Reference"}
                           </span>
 
-                          {/* Time + quick-copy + expand arrow */}
+                          {/* Time + expand arrow */}
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span className="text-[10px] text-muted-foreground/50">{timeStr}</span>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); copyHistoryItem(item.enhancedPrompt); }}
-                              className="p-1 rounded-md transition-all duration-150 hover:bg-white/10 text-muted-foreground/40 hover:text-foreground"
-                              title="Copy prompt"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
                             {isExpanded
                               ? <ChevronUp className="w-3 h-3 text-muted-foreground/50" />
                               : <ChevronDown className="w-3 h-3 text-muted-foreground/50" />}

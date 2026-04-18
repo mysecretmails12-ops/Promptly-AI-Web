@@ -327,9 +327,11 @@ router.post("/generate-prompt", async (req, res) => {
   const rawImages = rawBody.images;
   const rawMode   = rawBody.mode;
   const rawTurbo  = rawBody.turboMode;
+  const rawLength = rawBody.promptLength;
   const images: string[] = Array.isArray(rawImages) ? rawImages.filter(s => typeof s === "string") : [];
   const mode: "suggest" | "generate" = rawMode === "suggest" ? "suggest" : "generate";
   const turboMode = rawTurbo === true;
+  const promptLength: "short" | "detailed" = rawLength === "short" ? "short" : "detailed";
 
   const hasImages = images.length > 0;
   const hasText   = userInput?.trim().length > 0;
@@ -423,12 +425,18 @@ Generate now:`;
   }
 
   // ── generate mode ─────────────────────────────────────────────────────────
+  // Build length-aware system instruction
+  const lengthOverride = promptLength === "short"
+    ? "\n\n═══════════════════════════════════════\nLENGTH OVERRIDE — MANDATORY\n═══════════════════════════════════════\nGenerate a SHORT prompt only: 25–40 words maximum. One or two tightly crafted sentences. Dense, specific, and punchy. Include the most essential visual and mood details only — no long lists, no quality tags. Maximum impact, minimum words."
+    : ""; // "detailed" is the default behaviour already baked into SYSTEM_INSTRUCTION
+  const activeSystemInstruction = SYSTEM_INSTRUCTION + lengthOverride;
+
   try {
     let promptText: string;
 
     if (isGroq) {
       // Groq: text-only model — images noted in context but not sent
-      promptText = await generateWithGroq(model, temperature, SYSTEM_INSTRUCTION, userMessage);
+      promptText = await generateWithGroq(model, temperature, activeSystemInstruction, userMessage);
     } else {
       // Gemini: full multimodal — images as inlineData parts
       const parts: unknown[] = [];
@@ -439,7 +447,7 @@ Generate now:`;
       promptText = await generateWithRotation(
         model, temperature,
         [{ role: "user", parts }],
-        SYSTEM_INSTRUCTION,
+        activeSystemInstruction,
       );
     }
 
