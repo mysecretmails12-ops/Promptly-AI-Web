@@ -352,7 +352,7 @@ router.post("/generate-prompt", async (req, res) => {
   if (turboMode && !hasImages) {
     rawModel = "groq:llama-3.1-8b-instant";
   } else if (turboMode && hasImages) {
-    rawModel = "gemini-1.5-flash";
+    rawModel = "gemini-2.0-flash"; // Groq is text-only; use a stable vision-capable Gemini model
   } else {
     rawModel = config.model ?? "gemini-2.5-flash";
   }
@@ -387,7 +387,12 @@ TASK: Transform the raw idea above into a world-class, production-level ${type} 
 
 Generate now:`;
 
-  // ── suggest mode ──────────────────────────────────────────────────────────
+  // ── suggest mode (Magic Eye) ───────────────────────────────────────────────
+  // Magic Eye with images ALWAYS uses a vision-capable Gemini model, regardless
+  // of which main model (Groq / Turbo) is active — Groq is text-only and cannot
+  // analyse images. After the scan the user keeps their original model choice.
+  const VISION_MODEL = "gemini-2.0-flash";
+
   if (mode === "suggest") {
     const suggestPrompt = hasText
       ? `Image(s) context + user hint: "${userInput}". Describe the core visual concept in 10–20 words.`
@@ -395,18 +400,24 @@ Generate now:`;
 
     try {
       let suggestion: string;
-      if (isGroq) {
-        // Groq: text-only — if images present, include a note but can't process them
-        const groqSuggestMsg = hasImages
-          ? `${suggestPrompt} (Note: reference image(s) uploaded — describe a plausible concept based on the user hint or suggest a vivid creative idea.)`
-          : suggestPrompt;
-        suggestion = await generateWithGroq(model, 0.7, SUGGEST_INSTRUCTION, groqSuggestMsg);
-      } else {
+      if (hasImages) {
+        // Images present — must use a vision-capable Gemini model every time
         const parts: unknown[] = [];
         for (const img of images) {
           try { parts.push(dataUrlToPart(img)); } catch { /* skip malformed */ }
         }
         parts.push({ text: suggestPrompt });
+        suggestion = await generateWithRotation(
+          VISION_MODEL, 0.7,
+          [{ role: "user", parts }],
+          SUGGEST_INSTRUCTION,
+        );
+      } else if (isGroq) {
+        // No images, Groq active — Groq handles text-only suggest fine
+        suggestion = await generateWithGroq(model, 0.7, SUGGEST_INSTRUCTION, suggestPrompt);
+      } else {
+        // No images, Gemini active
+        const parts: unknown[] = [{ text: suggestPrompt }];
         suggestion = await generateWithRotation(
           model, 0.7,
           [{ role: "user", parts }],
