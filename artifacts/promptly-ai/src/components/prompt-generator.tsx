@@ -717,6 +717,38 @@ export function PromptGenerator() {
               )}
             </div>
 
+            {/* Short / Detailed segmented control */}
+            <div className="space-y-1.5">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                Prompt Length
+              </h3>
+              <div className="relative flex bg-white/[0.04] border border-white/10 rounded-lg overflow-hidden">
+                {/* Sliding indicator */}
+                <div
+                  className={cn(
+                    "absolute inset-y-0 w-1/2 bg-white/8 transition-transform duration-200 ease-out",
+                    promptLength === "short"
+                      ? "translate-x-0 border-r border-white/10"
+                      : "translate-x-full border-l border-white/10"
+                  )}
+                />
+                <button
+                  onClick={() => setPromptLength("short")}
+                  className={cn(
+                    "relative z-10 flex-1 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors duration-200",
+                    promptLength === "short" ? "text-foreground" : "text-muted-foreground/40 hover:text-muted-foreground/70"
+                  )}
+                >Short</button>
+                <button
+                  onClick={() => setPromptLength("detailed")}
+                  className={cn(
+                    "relative z-10 flex-1 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors duration-200",
+                    promptLength === "detailed" ? "text-foreground" : "text-muted-foreground/40 hover:text-muted-foreground/70"
+                  )}
+                >Detailed</button>
+              </div>
+            </div>
+
             {/* Negative Prompt */}
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
@@ -758,94 +790,91 @@ export function PromptGenerator() {
               </div>
             </div>
 
-            {/* Style + Mood */}
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Size</h3>
-                <div className="flex flex-wrap gap-2">
-                  {SIZE_OPTIONS.map(size => (
-                    <Badge
-                      key={size}
-                      variant={selectedSize === size ? "default" : "outline"}
-                      className={cn(
-                        "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
-                        selectedSize === size && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
+            {/* Advanced Settings — collapsible */}
+            {(() => {
+              const advancedCount = (selectedSize ? 1 : 0) + selectedStyles.length + selectedMoods.length;
+              return (
+                <Collapsible>
+                  <CollapsibleTrigger className="flex items-center justify-between w-full group">
+                    <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-widest group-hover:text-foreground/70 transition-colors">
+                      Advanced Settings
+                      {advancedCount > 0 && (
+                        <span className="flex items-center justify-center w-4 h-4 rounded-full bg-primary/20 text-primary text-[9px] font-bold">
+                          {advancedCount}
+                        </span>
                       )}
-                      onClick={() => setSelectedSize(prev => prev === size ? null : size)}
-                    >
-                      {size}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Style</h3>
-                <div className="flex flex-wrap gap-2">
-                  {styles.map(style => (
-                    <Badge
-                      key={style}
-                      variant={selectedStyles.includes(style) ? "default" : "outline"}
-                      className={cn(
-                        "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
-                        selectedStyles.includes(style) && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
-                      )}
-                      onClick={() => handleStyleToggle(style)}
-                      data-testid={`style-badge-${style}`}
-                    >
-                      {style}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Mood</h3>
-                <div className="flex flex-wrap gap-2">
-                  {moods.map(mood => (
-                    <Badge
-                      key={mood}
-                      variant={selectedMoods.includes(mood) ? "default" : "outline"}
-                      className={cn(
-                        "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
-                        selectedMoods.includes(mood) && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
-                      )}
-                      onClick={() => handleMoodToggle(mood)}
-                      data-testid={`mood-badge-${mood}`}
-                    >
-                      {mood}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            </div>
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="overflow-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-top-1 data-[state=open]:slide-in-from-top-1">
+                    <div className="pt-3 space-y-4">
+                      <div>
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Size</h3>
+                        <div className="flex flex-wrap gap-2">
+                          {SIZE_OPTIONS.map(size => (
+                            <Badge
+                              key={size}
+                              variant={selectedSize === size ? "default" : "outline"}
+                              className={cn(
+                                "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
+                                selectedSize === size && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
+                              )}
+                              onClick={() => setSelectedSize(prev => prev === size ? null : size)}
+                            >
+                              {size}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Style</h3>
+                        <div className="flex flex-wrap gap-2">
+                          {styles.map(style => (
+                            <Badge
+                              key={style}
+                              variant={selectedStyles.includes(style) ? "default" : "outline"}
+                              className={cn(
+                                "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
+                                selectedStyles.includes(style) && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
+                              )}
+                              onClick={() => handleStyleToggle(style)}
+                              data-testid={`style-badge-${style}`}
+                            >
+                              {style}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">Mood</h3>
+                        <div className="flex flex-wrap gap-2">
+                          {moods.map(mood => (
+                            <Badge
+                              key={mood}
+                              variant={selectedMoods.includes(mood) ? "default" : "outline"}
+                              className={cn(
+                                "cursor-pointer hover:bg-primary/80 transition-all text-xs py-1 px-3 border-border/50",
+                                selectedMoods.includes(mood) && "shadow-[0_0_10px_rgba(59,130,246,0.3)] bg-primary text-primary-foreground border-primary"
+                              )}
+                              onClick={() => handleMoodToggle(mood)}
+                              data-testid={`mood-badge-${mood}`}
+                            >
+                              {mood}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              );
+            })()}
 
             {/* Your AI Vision Output — always present */}
             <div className="space-y-2">
-              {/* Header row: label + Short/Detailed toggle */}
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                  Your AI Vision
-                </h3>
-                <div className="flex items-center bg-black/40 rounded-full p-0.5 border border-white/10">
-                  <button
-                    onClick={() => setPromptLength("short")}
-                    className={cn(
-                      "px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all duration-200",
-                      promptLength === "short"
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground/60 hover:text-foreground"
-                    )}
-                  >Short</button>
-                  <button
-                    onClick={() => setPromptLength("detailed")}
-                    className={cn(
-                      "px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all duration-200",
-                      promptLength === "detailed"
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground/60 hover:text-foreground"
-                    )}
-                  >Detailed</button>
-                </div>
-              </div>
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                Your AI Vision
+              </h3>
 
               {/* Output box */}
               <div className={cn(
