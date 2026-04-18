@@ -316,7 +316,7 @@ export function PromptGenerator() {
         ? `${withSize} --no ${negativePrompt.trim()}`
         : withSize;
       setGeneratedPrompt(withNegative);
-      addHistoryItem({ originalPrompt: prompt, enhancedPrompt: withNegative, type: activeTab });
+      addHistoryItem({ originalPrompt: prompt, enhancedPrompt: withNegative, type: activeTab, promptLength });
     } catch (err) {
       if (err instanceof QuotaExceededError) {
         setQuotaExceeded(true);
@@ -1059,6 +1059,13 @@ export function PromptGenerator() {
                               : <><Zap className="w-2.5 h-2.5" /> Text</>
                             }
                           </span>
+
+                          {/* Length badge — only if saved */}
+                          {item.promptLength && (
+                            <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full border border-white/10 text-muted-foreground/40 shrink-0 mt-px tracking-wide">
+                              {item.promptLength === "short" ? "Short" : "Detailed"}
+                            </span>
+                          )}
 
                           {/* Original idea preview */}
                           <span className="flex-1 text-xs text-foreground/70 truncate leading-5">

@@ -5,6 +5,7 @@ export interface PromptHistoryItem {
   originalPrompt: string;
   enhancedPrompt: string;
   type: "photo" | "video";
+  promptLength?: "short" | "detailed";
   timestamp: number;
 }
 
